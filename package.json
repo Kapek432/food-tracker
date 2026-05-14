@@ -7,6 +7,7 @@
     "frontend"
   ],
   "scripts": {
+    "postinstall": "npm -w backend run prisma:generate",
     "setup": "npm install && npm -w backend run db:setup",
     "dev": "concurrently -k -n backend,frontend -c blue,magenta \"npm:dev:backend\" \"npm:dev:frontend\"",
     "dev:backend": "npm -w backend run dev",
