@@ -42,6 +42,6 @@ app.use("/api/openfoodfacts", openFoodFactsRouter);
 
 app.use(errorHandler);
 
-app.listen(PORT, () => {
-  console.log(`[backend] listening on http://localhost:${PORT}`);
+app.listen(PORT, "0.0.0.0", () => {
+  console.log(`[backend] listening on http://127.0.0.1:${PORT} (wszystkie interfejsy)`);
 });

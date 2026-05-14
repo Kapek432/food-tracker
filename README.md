@@ -19,13 +19,32 @@ npm run setup    # instaluje zależności, migruje bazę, dosypuje seed
 npm run dev      # uruchamia backend (:3001) + frontend (:5173)
 ```
 
-Otwórz [http://localhost:5173](http://localhost:5173).
+Otwórz [https://localhost:5173](https://localhost:5173) (pierwszy raz zaakceptuj ostrzeżenie o certyfikacie deweloperskim).
 
 ## Codzienne uruchamianie
 
 ```bash
 npm run dev
 ```
+
+## Dostęp z telefonu (ta sama sieć Wi‑Fi)
+
+W trybie **`npm run dev`** frontend Vite używa **HTTPS** z automatycznym certyfikatem deweloperskim (`@vitejs/plugin-basic-ssl`) — Chrome i Android nie powinny już zgłaszać `ERR_SSL_PROTOCOL_ERROR` przy wymuszonym HTTPS.
+
+1. Uruchom `npm run dev` na komputerze (backend `:3001` + Vite `:5173`).
+2. W logu **frontendu** znajdź **Network** — adres będzie typu **`https://192.168.x.x:5173/`** (albo `https://localhost:5173/` na PC).
+3. Telefon i PC w **tym samym Wi‑Fi**.
+4. W Chrome użyj **paska adresu u góry** (nie wyszukiwarki Google na środku ekranu). Wklej **`https://192.168.x.x:5173`**.
+5. **Pierwsza wizyta:** ostrzeżenie o certyfikacie (niezaufany, lokalny) — na Androidzie: *Zaawansowane* / *Kontynuuj mimo to* (formuła zależy od wersji Chrome). To normalne tylko dla dev.
+6. Ruch `/api` nadal idzie przez proxy Vite na `http://127.0.0.1:3001` na komputerze — backend zostaje po HTTP w LAN.
+
+**Na komputerze:** `https://127.0.0.1:5173` lub `https://localhost:5173` — ten sam krok z akceptacją certyfikatu.
+
+**„Same cyfry”:** jeśli wpisujesz IP w polu Google (szukanie), strona się nie otworzy — zawsze **górny pasek adresu** albo **zakładka** z pełnym `https://…`.
+
+**Typowe problemy:** zły IP z logu Vite, drugi proces na porcie 3001 (`EADDRINUSE`), telefon w innej sieci niż PC.
+
+**Ograniczenie:** tylko w domowej sieci, przy włączonym PC — produkcja w internecie to osobny hosting z prawdziwym certyfikatem (np. Let's Encrypt).
 
 ## Inne polecenia
 
