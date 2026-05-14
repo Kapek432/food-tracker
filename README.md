@@ -32,6 +32,16 @@ npm run dev
 - `npm run seed` — ponowne wypełnienie bazy danymi przykładowymi
 - `npm run build` — build produkcyjny backendu + frontendu
 
+## Open Food Facts (wyszukiwanie po nazwie)
+
+Wyszukiwanie zewnętrznej bazy **tylko po nazwie** idzie przez backend (proxy), żeby ustawić poprawny `User-Agent` i uniknąć problemów z CORS.
+
+- **API**: `GET /api/openfoodfacts/search?q=<min. 2 znaki>&limit=<1–25>` — zwraca `{ results: [...] }` z nazwą, kodem, makrami / 100 g i `sourceUrl` do karty OFF.
+- **UI**: w `ProductPicker` (np. dodawanie produktów do dziennika / posiłku) przy wpisaniu co najmniej dwóch znaków pojawia się sekcja OFF; **Dodaj** tworzy produkt w lokalnej bazie (dane według licencji **ODbL** — patrz [Open Food Facts](https://world.openfoodfacts.org)).
+- **Opcjonalne zmienne w `backend/.env`**:
+  - `OFF_USER_AGENT` — identyfikator klienta wymagany przez OFF (sensowna wartość domyślna jest w kodzie).
+  - `OFF_BASE_URL` — inny host OFF (np. staging), domyślnie `https://world.openfoodfacts.org`.
+
 ## Struktura
 
 ```

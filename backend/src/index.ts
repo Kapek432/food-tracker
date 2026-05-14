@@ -13,6 +13,7 @@ import budgetRouter from "./routes/budget.js";
 import shoppingRouter from "./routes/shopping.js";
 import aiRouter from "./routes/ai.js";
 import exportRouter from "./routes/export.js";
+import openFoodFactsRouter from "./routes/openFoodFacts.js";
 import { errorHandler } from "./middleware/error.js";
 
 const app = express();
@@ -37,6 +38,7 @@ app.use("/api/budget", budgetRouter);
 app.use("/api/shopping-list", shoppingRouter);
 app.use("/api/ai", aiRouter);
 app.use("/api/export", exportRouter);
+app.use("/api/openfoodfacts", openFoodFactsRouter);
 
 app.use(errorHandler);
 

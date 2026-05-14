@@ -266,6 +266,22 @@ export const productsApi = {
   prices: (id: number) => api.get<ProductPrice[]>(`/products/${id}/prices`).then((r) => r.data),
 };
 
+/** Wynik wyszukiwania po nazwie (Open Food Facts → backend proxy). */
+export interface OffSearchHit {
+  code: string;
+  name: string;
+  caloriesPer100g: number;
+  proteinPer100g: number;
+  fatPer100g: number;
+  carbsPer100g: number;
+  sourceUrl: string;
+}
+
+export const openFoodFactsApi = {
+  search: (q: string, limit = 15) =>
+    api.get<{ results: OffSearchHit[] }>("/openfoodfacts/search", { params: { q, limit } }).then((r) => r.data),
+};
+
 export const tagsApi = {
   list: () => api.get<Tag[]>("/tags").then((r) => r.data),
   create: (data: { name: string }) => api.post<Tag>("/tags", data).then((r) => r.data),
