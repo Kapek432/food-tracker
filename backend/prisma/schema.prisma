@@ -1,0 +1,129 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model UserProfile {
+  id            Int       @id @default(autoincrement())
+  name          String?
+  sex           String? // "MALE" | "FEMALE"
+  birthDate     DateTime?
+  heightCm      Float?
+  weightKg      Float?
+  activityLevel String? // "SEDENTARY" | "LIGHT" | "MODERATE" | "ACTIVE" | "VERY_ACTIVE"
+
+  calorieGoal Float?
+  proteinGoal Float?
+  fatGoal     Float?
+  carbsGoal   Float?
+  mealsPerDay Int?
+  waterGoalMl Float?
+
+  budgetDaily   Float?
+  budgetWeekly  Float?
+  budgetMonthly Float?
+
+  updatedAt DateTime @updatedAt
+}
+
+model Product {
+  id              Int      @id @default(autoincrement())
+  name            String
+  caloriesPer100g Float
+  proteinPer100g  Float
+  fatPer100g      Float
+  carbsPer100g    Float
+  isFavorite      Boolean  @default(false)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  tags       Tag[]          @relation("ProductTags")
+  portions   Portion[]
+  prices     ProductPrice[]
+  mealItems  MealItem[]
+  diaryItems DiaryItem[]
+}
+
+model Tag {
+  id       Int       @id @default(autoincrement())
+  name     String    @unique
+  products Product[] @relation("ProductTags")
+}
+
+model Portion {
+  id        Int     @id @default(autoincrement())
+  name      String
+  grams     Float
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  productId Int
+}
+
+model Store {
+  id     Int            @id @default(autoincrement())
+  name   String         @unique
+  prices ProductPrice[]
+}
+
+model ProductPrice {
+  id         Int      @id @default(autoincrement())
+  product    Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  productId  Int
+  store      Store    @relation(fields: [storeId], references: [id])
+  storeId    Int
+  price      Float
+  weightG    Float
+  recordedAt DateTime @default(now())
+}
+
+model Meal {
+  id           Int      @id @default(autoincrement())
+  name         String
+  isFavorite   Boolean  @default(false)
+  prepPortions Int      @default(1)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  items        MealItem[]
+  diaryEntries DiaryEntry[]
+}
+
+model MealItem {
+  id        Int     @id @default(autoincrement())
+  meal      Meal    @relation(fields: [mealId], references: [id], onDelete: Cascade)
+  mealId    Int
+  product   Product @relation(fields: [productId], references: [id])
+  productId Int
+  grams     Float
+}
+
+model DiaryEntry {
+  id        Int      @id @default(autoincrement())
+  date      DateTime
+  mealLabel String?
+  meal      Meal?    @relation(fields: [mealId], references: [id])
+  mealId    Int?
+  portions  Float    @default(1)
+  createdAt DateTime @default(now())
+
+  items DiaryItem[]
+}
+
+model DiaryItem {
+  id           Int        @id @default(autoincrement())
+  diaryEntry   DiaryEntry @relation(fields: [diaryEntryId], references: [id], onDelete: Cascade)
+  diaryEntryId Int
+  product      Product    @relation(fields: [productId], references: [id])
+  productId    Int
+  grams        Float
+}
+
+model WaterLog {
+  id       Int      @id @default(autoincrement())
+  date     DateTime
+  amountMl Float
+  loggedAt DateTime @default(now())
+}

@@ -1,0 +1,129 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 0 0% 100%;
+    --foreground: 220 30% 12%;
+
+    --card: 0 0% 100%;
+    --card-foreground: 220 30% 12%;
+
+    --primary: 160 84% 39%;
+    --primary-foreground: 160 100% 97%;
+
+    --secondary: 160 20% 96%;
+    --secondary-foreground: 160 50% 20%;
+
+    --muted: 220 14% 96%;
+    --muted-foreground: 220 12% 45%;
+
+    --accent: 160 50% 94%;
+    --accent-foreground: 160 60% 20%;
+
+    --destructive: 0 80% 55%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 220 14% 90%;
+    --input: 220 14% 90%;
+    --ring: 160 84% 39%;
+
+    --macro-protein: 200 80% 50%;
+    --macro-fat: 35 90% 55%;
+    --macro-carbs: 280 70% 60%;
+    --macro-calories: 160 84% 39%;
+
+    --radius: 0.75rem;
+  }
+
+  .dark {
+    --background: 220 28% 8%;
+    --foreground: 210 20% 96%;
+
+    --card: 220 25% 11%;
+    --card-foreground: 210 20% 96%;
+
+    --primary: 160 75% 48%;
+    --primary-foreground: 160 100% 8%;
+
+    --secondary: 220 22% 16%;
+    --secondary-foreground: 210 20% 96%;
+
+    --muted: 220 22% 16%;
+    --muted-foreground: 220 14% 65%;
+
+    --accent: 160 40% 18%;
+    --accent-foreground: 160 70% 85%;
+
+    --destructive: 0 70% 55%;
+    --destructive-foreground: 210 20% 98%;
+
+    --border: 220 18% 20%;
+    --input: 220 18% 20%;
+    --ring: 160 75% 48%;
+
+    --macro-protein: 200 85% 60%;
+    --macro-fat: 35 95% 60%;
+    --macro-carbs: 280 75% 70%;
+    --macro-calories: 160 75% 55%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground;
+    font-feature-settings: "rlig" 1, "calt" 1;
+  }
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+}
+
+@layer components {
+  .card-surface {
+    @apply bg-card text-card-foreground border border-border rounded-lg;
+  }
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background: hsl(var(--border));
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: hsl(var(--muted-foreground) / 0.5);
+}
+
+@media print {
+  html.dark {
+    color-scheme: light;
+  }
+  body {
+    background: white !important;
+    color: black !important;
+  }
+  aside,
+  nav,
+  header,
+  .print\:hidden {
+    display: none !important;
+  }
+  main {
+    padding: 0 !important;
+    max-width: 100% !important;
+  }
+  .card-surface,
+  [class*="bg-card"] {
+    border-color: #ddd !important;
+    background: white !important;
+    box-shadow: none !important;
+  }
+}
