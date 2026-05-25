@@ -14,3 +14,6 @@ build/
 # Prisma / SQLite
 backend/prisma/dev.db
 backend/prisma/dev.db-journal
+backend/prisma/*.bak
+*.sqlite
+*.sqlite-journal
