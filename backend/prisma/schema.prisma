@@ -83,7 +83,7 @@ model Meal {
   id           Int      @id @default(autoincrement())
   name         String
   isFavorite   Boolean  @default(false)
-  prepPortions Int      @default(1)
+  prepPortions Float    @default(1)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
@@ -126,4 +126,14 @@ model WaterLog {
   date     DateTime
   amountMl Float
   loggedAt DateTime @default(now())
+}
+
+model AiMealSuggestionFeedback {
+  id             String   @id @default(uuid())
+  suggestionId   String
+  rating         String
+  comment        String?
+  requestJson    String
+  suggestionJson String
+  createdAt      DateTime @default(now())
 }

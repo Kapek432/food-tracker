@@ -22,6 +22,19 @@ export function formatNumber(value: number | null | undefined, digits = 1): stri
   }).format(value);
 }
 
+/** Wartość z pola formularza (pusty string = brak wagi). */
+export function parseGramsInput(raw: string): number {
+  const t = raw.trim().replace(",", ".");
+  if (!t) return 0;
+  const v = parseFloat(t);
+  return Number.isFinite(v) && v > 0 ? v : 0;
+}
+
+/** Liczba → tekst w polu (0 nie pokazujemy jako „0”). */
+export function gramsToInput(value: number): string {
+  return value > 0 ? String(value) : "";
+}
+
 export function todayISO(): string {
   const now = new Date();
   const y = now.getFullYear();

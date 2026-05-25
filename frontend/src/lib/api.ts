@@ -395,11 +395,61 @@ export interface RecognizeResponse {
   rawText: string;
 }
 
+export type SuggestMealTaste = "sweet" | "salty" | "both" | "any";
+
+export interface SuggestMealRequest {
+  taste: SuggestMealTaste;
+  ingredientHints?: string;
+  notes?: string;
+  previousFeedback?: string;
+  previousSuggestion?: {
+    name: string;
+    description?: string;
+    items: { name: string; grams: number }[];
+  };
+}
+
+export interface SuggestMealItem {
+  name: string;
+  grams: number;
+  /** true gdy fuzzy-match znalazł produkt w bazie */
+  isFromDatabase: boolean;
+  suggestedMacros: {
+    caloriesPer100g: number | null;
+    proteinPer100g: number | null;
+    fatPer100g: number | null;
+    carbsPer100g: number | null;
+  };
+  match: { productId: number; productName: string; score: number } | null;
+}
+
+export interface SuggestMealResponse {
+  suggestionId: string;
+  suggestion: {
+    name: string;
+    description: string;
+    items: SuggestMealItem[];
+  };
+  rawText?: string;
+}
+
+export interface SuggestMealFeedbackRequest {
+  suggestionId: string;
+  rating: "up" | "down";
+  comment?: string;
+  request?: Record<string, unknown>;
+  suggestion?: Record<string, unknown>;
+}
+
 export const aiApi = {
   recognize: (image: string, mimeType?: string) =>
     api
       .post<RecognizeResponse>("/ai/recognize", { image, mimeType }, { timeout: 60000 })
       .then((r) => r.data),
+  suggestMeal: (body: SuggestMealRequest) =>
+    api.post<SuggestMealResponse>("/ai/suggest-meal", body, { timeout: 60000 }).then((r) => r.data),
+  suggestMealFeedback: (body: SuggestMealFeedbackRequest) =>
+    api.post<{ ok: boolean }>("/ai/suggest-meal/feedback", body).then((r) => r.data),
 };
 
 export const exportApi = {

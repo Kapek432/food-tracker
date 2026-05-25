@@ -1,6 +1,16 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, Trash2, Pencil, AlertTriangle, Sparkles, Camera, BookmarkPlus } from "lucide-react";
+import {
+  Plus,
+  Trash2,
+  Pencil,
+  AlertTriangle,
+  Sparkles,
+  Camera,
+  BookmarkPlus,
+  ChevronDown,
+  ChevronRight,
+} from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -54,6 +64,18 @@ export function DiaryPage() {
   const [scanOpen, setScanOpen] = useState(false);
   const [scanLabel, setScanLabel] = useState("Śniadanie");
   const [saveSlotPayload, setSaveSlotPayload] = useState<SaveMealFromSlotPayload | null>(null);
+  /** Zwinięte sloty posiłków (id slotu z MEAL_SLOTS). Brak wpisu = rozwinięty. */
+  const [collapsedSlots, setCollapsedSlots] = useState<Set<string>>(() => new Set());
+
+  const toggleSlotCollapsed = (slotId: string) => {
+    setCollapsedSlots((prev) => {
+      const next = new Set(prev);
+      if (next.has(slotId)) next.delete(slotId);
+      else next.add(slotId);
+      return next;
+    });
+  };
+  const isSlotCollapsed = (slotId: string) => collapsedSlots.has(slotId);
 
   const diaryQ = useQuery({
     queryKey: ["diary", date],
@@ -149,24 +171,42 @@ export function DiaryPage() {
 
             return (
               <Card key={slot.id}>
-                <CardHeader className="pb-3 flex flex-row items-center justify-between gap-2 flex-wrap">
-                  <div>
-                    <CardTitle className="text-base">{slot.label}</CardTitle>
-                    <div className="text-xs text-muted-foreground mt-0.5">
-                      {slotEntries.length > 0 ? (
-                        <>
-                          {formatNumber(slotKcal, 0)} kcal
-                          {slotCostInfo.display !== null && ` · ${slotCostInfo.display}`}
-                          {slotEntries.length > 1 && (
-                            <span className="text-muted-foreground/80"> · {slotEntries.length} wpisy</span>
+                <CardHeader className="pb-3 flex flex-row items-start justify-between gap-2 flex-wrap">
+                  <div className="flex min-w-0 flex-1 items-start gap-2">
+                    {slotEntries.length > 0 ? (
+                      <button
+                        type="button"
+                        onClick={() => toggleSlotCollapsed(slot.id)}
+                        className="flex min-w-0 flex-1 items-start gap-2 rounded-md text-left outline-none ring-offset-background hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring -m-1.5 p-1.5 sm:-m-2 sm:p-2"
+                        aria-expanded={!isSlotCollapsed(slot.id)}
+                        aria-label={isSlotCollapsed(slot.id) ? `Rozwiń: ${slot.label}` : `Zwiń: ${slot.label}`}
+                      >
+                        <span className="mt-0.5 shrink-0 text-muted-foreground">
+                          {isSlotCollapsed(slot.id) ? (
+                            <ChevronRight className="h-5 w-5" aria-hidden />
+                          ) : (
+                            <ChevronDown className="h-5 w-5" aria-hidden />
                           )}
-                        </>
-                      ) : (
-                        "Brak wpisów"
-                      )}
-                    </div>
+                        </span>
+                        <div className="min-w-0">
+                          <CardTitle className="text-base">{slot.label}</CardTitle>
+                          <div className="text-xs text-muted-foreground mt-0.5">
+                            {formatNumber(slotKcal, 0)} kcal
+                            {slotCostInfo.display !== null && ` · ${slotCostInfo.display}`}
+                            {slotEntries.length > 1 && (
+                              <span className="text-muted-foreground/80"> · {slotEntries.length} wpisy</span>
+                            )}
+                          </div>
+                        </div>
+                      </button>
+                    ) : (
+                      <div className="min-w-0 flex-1 pl-1 pt-0.5">
+                        <CardTitle className="text-base">{slot.label}</CardTitle>
+                        <div className="text-xs text-muted-foreground mt-0.5">Brak wpisów</div>
+                      </div>
+                    )}
                   </div>
-                  <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                  <div className="flex shrink-0 items-center gap-1.5 flex-wrap justify-end">
                     {slotLines.length > 0 && (
                       <Button
                         size="sm"
@@ -197,7 +237,7 @@ export function DiaryPage() {
                     </Button>
                   </div>
                 </CardHeader>
-                {slotEntries.length > 0 && (
+                {slotEntries.length > 0 && !isSlotCollapsed(slot.id) && (
                   <CardContent className="pt-0 space-y-2">
                     {slotEntries.map((entry) => (
                       <div

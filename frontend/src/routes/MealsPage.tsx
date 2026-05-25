@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, Search, Star, Trash2, UtensilsCrossed } from "lucide-react";
+import { Plus, Search, Sparkles, Star, Trash2, UtensilsCrossed } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -8,6 +8,7 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { MealDialog } from "@/components/meals/MealDialog";
+import { SuggestMealDialog } from "@/components/meals/SuggestMealDialog";
 import { mealsApi, getErrorMessage } from "@/lib/api";
 import { formatNumber, formatPLN, cn } from "@/lib/utils";
 import { useToast } from "@/components/ui/toast";
@@ -19,6 +20,7 @@ export function MealsPage() {
   const [editingId, setEditingId] = useState<number | null>(null);
   const [search, setSearch] = useState("");
   const [showFavOnly, setShowFavOnly] = useState(false);
+  const [suggestOpen, setSuggestOpen] = useState(false);
 
   const mealsQ = useQuery({
     queryKey: ["meals", { search, favorite: showFavOnly }],
@@ -52,9 +54,14 @@ export function MealsPage() {
         title="Posiłki"
         description="Twoje zestawy produktów. Włącz meal-prep, oznacz ulubione, użyj w dzienniku."
         actions={
-          <Button onClick={openAdd}>
-            <Plus className="h-4 w-4" /> Nowy posiłek
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" onClick={() => setSuggestOpen(true)}>
+              <Sparkles className="h-4 w-4" /> Zaproponuj z AI
+            </Button>
+            <Button onClick={openAdd}>
+              <Plus className="h-4 w-4" /> Nowy posiłek
+            </Button>
+          </div>
         }
       />
 
@@ -108,7 +115,9 @@ export function MealsPage() {
                 <div className="min-w-0">
                   <div className="font-semibold leading-tight truncate flex items-center gap-2">
                     {m.name}
-                    {m.prepPortions > 1 && <Badge variant="muted">{m.prepPortions} porcji</Badge>}
+                    {m.prepPortions !== 1 && (
+                      <Badge variant="muted">{formatNumber(m.prepPortions, 2)} porcji</Badge>
+                    )}
                   </div>
                   <div className="text-xs text-muted-foreground mt-0.5">
                     {m.items.length} {m.items.length === 1 ? "składnik" : "składników"} ·{" "}
@@ -162,6 +171,7 @@ export function MealsPage() {
       )}
 
       <MealDialog open={open} onOpenChange={setOpen} mealId={editingId} />
+      <SuggestMealDialog open={suggestOpen} onOpenChange={setSuggestOpen} />
     </>
   );
 }

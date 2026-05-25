@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { Router } from "express";
 import { GoogleGenAI, Type } from "@google/genai";
 import { z } from "zod";
@@ -6,6 +7,107 @@ import { asyncHandler, HttpError } from "../middleware/error.js";
 import { fuzzyMatchProduct } from "../lib/match.js";
 
 const router = Router();
+
+const MAX_PRODUCTS_CONTEXT = 200;
+const MAX_MEALS_CONTEXT = 30;
+
+const tasteSchema = z.enum(["sweet", "salty", "both", "any"]);
+
+const previousSuggestionSchema = z.object({
+  name: z.string(),
+  description: z.string().optional(),
+  items: z.array(z.object({ name: z.string(), grams: z.number() })),
+});
+
+const suggestMealSchema = z.object({
+  taste: tasteSchema,
+  ingredientHints: z.string().max(2000).optional(),
+  notes: z.string().max(2000).optional(),
+  previousFeedback: z.string().max(2000).optional(),
+  previousSuggestion: previousSuggestionSchema.optional(),
+});
+
+const suggestMealFeedbackSchema = z.object({
+  suggestionId: z.string().uuid(),
+  rating: z.enum(["up", "down"]),
+  comment: z.string().max(2000).optional(),
+  request: z.record(z.unknown()).optional(),
+  suggestion: z.record(z.unknown()).optional(),
+});
+
+function requireGemini() {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    throw new HttpError(503, "GEMINI_API_KEY nie jest skonfigurowany w backendzie");
+  }
+  const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+  return { apiKey, model };
+}
+
+async function loadProductContext() {
+  const favorites = await prisma.product.findMany({
+    where: { isFavorite: true },
+    select: { id: true, name: true },
+    orderBy: { name: "asc" },
+  });
+  const rest = await prisma.product.findMany({
+    where: { isFavorite: false },
+    select: { id: true, name: true },
+    orderBy: { name: "asc" },
+    take: Math.max(0, MAX_PRODUCTS_CONTEXT - favorites.length),
+  });
+  const seen = new Set<number>();
+  const products: { id: number; name: string }[] = [];
+  for (const p of [...favorites, ...rest]) {
+    if (seen.has(p.id)) continue;
+    seen.add(p.id);
+    products.push(p);
+    if (products.length >= MAX_PRODUCTS_CONTEXT) break;
+  }
+  return products;
+}
+
+async function loadMealsContext() {
+  const meals = await prisma.meal.findMany({
+    orderBy: { updatedAt: "desc" },
+    take: MAX_MEALS_CONTEXT,
+    include: {
+      items: { include: { product: { select: { name: true } } } },
+    },
+  });
+  return meals.map((m) => {
+    const parts = m.items.map((it) => `${it.product.name} (${Math.round(it.grams)}g)`);
+    return `"${m.name}": ${parts.length ? parts.join(", ") : "brak składników"}`;
+  });
+}
+
+function tasteLabel(taste: z.infer<typeof tasteSchema>): string {
+  switch (taste) {
+    case "sweet":
+      return "słodko (deser, owoce, słodkie dodatki)";
+    case "salty":
+      return "słono (wytrawne, sól, dania główne)";
+    case "both":
+      return "mix słodko-słone";
+    default:
+      return "bez szczególnej preferencji smaku";
+  }
+}
+
+interface SuggestMealRawItem {
+  name: string;
+  grams?: number;
+  caloriesPer100g?: number;
+  proteinPer100g?: number;
+  fatPer100g?: number;
+  carbsPer100g?: number;
+}
+
+interface SuggestMealRaw {
+  name: string;
+  description?: string;
+  items?: SuggestMealRawItem[];
+}
 
 const recognizeSchema = z.object({
   image: z.string().min(20),
@@ -165,6 +267,174 @@ Maks 12 składników. Pomiń wodę, sól, pieprz, przyprawy w śladowych ilości
       });
 
     res.json({ recognized, rawText });
+  }),
+);
+
+router.post(
+  "/suggest-meal",
+  asyncHandler(async (req, res) => {
+    const { apiKey, model } = requireGemini();
+    const body = suggestMealSchema.parse(req.body);
+
+    const products = await loadProductContext();
+    const mealsLines = await loadMealsContext();
+
+    const productList =
+      products.length > 0
+        ? products.map((p) => `- ${p.name}`).join("\n")
+        : "(baza produktów jest pusta — zaproponuj w pełni własne, kreatywne składniki)";
+
+    const mealsBlock =
+      mealsLines.length > 0
+        ? mealsLines.join("\n")
+        : "(użytkownik nie ma jeszcze zapisanych posiłków)";
+
+    let feedbackBlock = "";
+    if (body.previousFeedback?.trim()) {
+      feedbackBlock += `\nUżytkownik odrzucił poprzednią propozycję. Komentarz: "${body.previousFeedback.trim()}"\n`;
+    }
+    if (body.previousSuggestion) {
+      const prevItems = body.previousSuggestion.items
+        .map((i) => `${i.name} (${i.grams}g)`)
+        .join(", ");
+      feedbackBlock += `Poprzednia propozycja: "${body.previousSuggestion.name}" — składniki: ${prevItems}.\n`;
+      feedbackBlock += "Zaproponuj coś innego, uwzględniając feedback.\n";
+    }
+
+    const hints = body.ingredientHints?.trim()
+      ? `Preferowane / wymagane składniki: ${body.ingredientHints.trim()}`
+      : "";
+    const notes = body.notes?.trim() ? `Dodatkowe uwagi: ${body.notes.trim()}` : "";
+
+    const prompt = `Jesteś kreatywnym dietetykiem i kucharzem. Twoim zadaniem jest zaproponować NOWY, ciekawy posiłek — nie tylko składać go wyłącznie z listy produktów użytkownika.
+
+Preferencja smaku: ${tasteLabel(body.taste)}
+${hints}
+${notes}
+${feedbackBlock}
+
+ISTNIEJĄCE POSIŁKI UŻYTKOWNIKA (inspiracja stylu żywienia — nie kopiuj 1:1):
+${mealsBlock}
+
+PRODUKTY W BAZIE UŻYTKOWNIKA (opcjonalna inspiracja — możesz użyć kilku, ale NIE musisz ograniczać się do tej listy):
+${productList}
+
+ZASADY KREATYWNOŚCI:
+- Zaproponuj JEDEN posiłek po polsku z 3–8 składnikami.
+- Mieszaj: część składników może odpowiadać produktom z bazy (użyj wtedy DOKŁADNIE tej nazwy z listy), ale co najmniej 2–3 składniki powinny być NOWE pomysły (nieobecne w bazie) — np. inne warzywa, przyprawy, dodatki, które pasują do smaku i uwag użytkownika.
+- Bądź odważny: nowe kombinacje, sezonowe składniki, różnorodność — nie powtarzaj w kółko tego samego co w istniejących posiłkach.
+- Dla KAŻDEGO składnika podaj realistyczne makra na 100 g: caloriesPer100g, proteinPer100g, fatPer100g, carbsPer100g (Twoja najlepsza estymacja).
+
+Odpowiedź JSON:
+- "name": krótka nazwa dania
+- "description": 1–2 zdania dlaczego ten zestaw pasuje (w tym co jest nowe / kreatywne)
+- "items": tablica z polami "name", "grams" oraz makrami / 100 g`;
+
+    const ai = new GoogleGenAI({ apiKey });
+    let rawText = "";
+    let parsed: SuggestMealRaw = { name: "", items: [] };
+
+    try {
+      const response = await ai.models.generateContent({
+        model,
+        contents: [{ role: "user", parts: [{ text: prompt }] }],
+        config: {
+          responseMimeType: "application/json",
+          responseJsonSchema: {
+            type: Type.OBJECT,
+            properties: {
+              name: { type: Type.STRING },
+              description: { type: Type.STRING },
+              items: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    name: { type: Type.STRING },
+                    grams: { type: Type.NUMBER },
+                    caloriesPer100g: { type: Type.NUMBER },
+                    proteinPer100g: { type: Type.NUMBER },
+                    fatPer100g: { type: Type.NUMBER },
+                    carbsPer100g: { type: Type.NUMBER },
+                  },
+                  propertyOrdering: [
+                    "name",
+                    "grams",
+                    "caloriesPer100g",
+                    "proteinPer100g",
+                    "fatPer100g",
+                    "carbsPer100g",
+                  ],
+                },
+              },
+            },
+            propertyOrdering: ["name", "description", "items"],
+          },
+        },
+      });
+      rawText = response.text ?? "";
+      parsed = JSON.parse(rawText) as SuggestMealRaw;
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      throw new HttpError(502, `Błąd Gemini: ${msg}`);
+    }
+
+    const nullableNum = (v: unknown): number | null =>
+      typeof v === "number" && v >= 0 && Number.isFinite(v) ? Math.round(v * 10) / 10 : null;
+
+    const itemsRaw = Array.isArray(parsed?.items) ? parsed.items : [];
+    const items = itemsRaw
+      .filter((it) => it && typeof it.name === "string" && it.name.trim().length > 0)
+      .map((it) => {
+        const name = it.name.trim();
+        const grams =
+          typeof it.grams === "number" && it.grams > 0 ? Math.round(it.grams) : 100;
+        const match = fuzzyMatchProduct(name, products);
+        const suggestedMacros = {
+          caloriesPer100g: nullableNum(it.caloriesPer100g),
+          proteinPer100g: nullableNum(it.proteinPer100g),
+          fatPer100g: nullableNum(it.fatPer100g),
+          carbsPer100g: nullableNum(it.carbsPer100g),
+        };
+        return {
+          name,
+          grams,
+          isFromDatabase: Boolean(match.product),
+          suggestedMacros,
+          match: match.product
+            ? { productId: match.product.id, productName: match.product.name, score: match.score }
+            : null,
+        };
+      });
+
+    const suggestionId = randomUUID();
+    res.json({
+      suggestionId,
+      suggestion: {
+        name: typeof parsed.name === "string" && parsed.name.trim() ? parsed.name.trim() : "Propozycja posiłku",
+        description:
+          typeof parsed.description === "string" ? parsed.description.trim() : "",
+        items,
+      },
+      rawText,
+    });
+  }),
+);
+
+router.post(
+  "/suggest-meal/feedback",
+  asyncHandler(async (req, res) => {
+    const body = suggestMealFeedbackSchema.parse(req.body);
+    await prisma.aiMealSuggestionFeedback.create({
+      data: {
+        suggestionId: body.suggestionId,
+        rating: body.rating,
+        comment: body.comment?.trim() || null,
+        requestJson: JSON.stringify(body.request ?? {}),
+        suggestionJson: JSON.stringify(body.suggestion ?? {}),
+      },
+    });
+    res.status(201).json({ ok: true });
   }),
 );
 

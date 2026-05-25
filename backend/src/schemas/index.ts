@@ -47,7 +47,7 @@ export const mealItemInputSchema = z.object({
 export const mealSchema = z.object({
   name: z.string().min(1).max(120),
   isFavorite: z.boolean().optional(),
-  prepPortions: z.number().int().positive().optional(),
+  prepPortions: z.number().positive().min(0.01).optional(),
   items: z.array(mealItemInputSchema).min(1),
 });
 
