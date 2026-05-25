@@ -9,12 +9,13 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { GramsInput } from "@/components/ui/grams-input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { diaryApi, mealsApi, productsApi, getErrorMessage, type Product, type Meal, type DiaryEntry } from "@/lib/api";
 import { ProductPicker } from "@/components/products/ProductPicker";
 import { useToast } from "@/components/ui/toast";
-import { formatNumber, formatPLN } from "@/lib/utils";
+import { formatNumber, formatPLN, gramsToInput, parseGramsInput } from "@/lib/utils";
 
 interface AddEntryDialogProps {
   open: boolean;
@@ -34,7 +35,7 @@ export function AddEntryDialog({ open, onOpenChange, date, mealLabel, editEntry 
   const [selectedMealId, setSelectedMealId] = useState<number | null>(null);
   const [portions, setPortions] = useState(1);
   const [addAs, setAddAs] = useState<"whole" | "ingredients">("whole");
-  const [items, setItems] = useState<{ product: Product; grams: number }[]>([]);
+  const [items, setItems] = useState<{ product: Product; grams: string }[]>([]);
   const hydratedEditId = useRef<number | null>(null);
 
   const mealsQ = useQuery({ queryKey: ["meals"], queryFn: () => mealsApi.list() });
@@ -75,7 +76,7 @@ export function AddEntryDialog({ open, onOpenChange, date, mealLabel, editEntry 
   useEffect(() => {
     if (!open || !editEntry || editEntry.items.length === 0 || !productsQ.data) return;
     if (hydratedEditId.current === editEntry.id) return;
-    const mapped: { product: Product; grams: number }[] = [];
+    const mapped: { product: Product; grams: string }[] = [];
     for (const it of editEntry.items) {
       const p = productsQ.data.find((x) => x.id === it.productId);
       if (!p) {
@@ -87,7 +88,7 @@ export function AddEntryDialog({ open, onOpenChange, date, mealLabel, editEntry 
         onOpenChange(false);
         return;
       }
-      mapped.push({ product: p, grams: it.grams });
+      mapped.push({ product: p, grams: gramsToInput(it.grams) });
     }
     setItems(mapped);
     hydratedEditId.current = editEntry.id;
@@ -110,7 +111,7 @@ export function AddEntryDialog({ open, onOpenChange, date, mealLabel, editEntry 
           return diaryApi.update(editEntry.id, {
             date,
             mealLabel: label,
-            items: items.map((it) => ({ productId: it.product.id, grams: it.grams })),
+            items: items.map((it) => ({ productId: it.product.id, grams: parseGramsInput(it.grams) })),
           });
         }
         if (mode === "meal" && selectedMealId !== null) {
@@ -145,7 +146,7 @@ export function AddEntryDialog({ open, onOpenChange, date, mealLabel, editEntry 
       return diaryApi.add({
         date,
         mealLabel,
-        items: items.map((it) => ({ productId: it.product.id, grams: it.grams })),
+        items: items.map((it) => ({ productId: it.product.id, grams: parseGramsInput(it.grams) })),
       });
     },
     onSuccess: () => {
@@ -160,7 +161,7 @@ export function AddEntryDialog({ open, onOpenChange, date, mealLabel, editEntry 
 
   const canSave =
     (mode === "meal" && selectedMealId !== null) ||
-    (mode === "products" && items.length > 0);
+    (mode === "products" && items.length > 0 && items.every((it) => parseGramsInput(it.grams) > 0));
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -209,7 +210,8 @@ export function AddEntryDialog({ open, onOpenChange, date, mealLabel, editEntry 
                     <div className="font-medium text-sm truncate">{m.name}</div>
                     <div className="text-xs text-muted-foreground">
                       {formatNumber(m.perPortion.macros.calories, 0)} kcal / porcja
-                      {m.prepPortions > 1 && ` · ${m.prepPortions} porcji łącznie`}
+                      {m.prepPortions !== 1 &&
+                        ` · ${formatNumber(m.prepPortions, 2)} porcji łącznie`}
                     </div>
                   </div>
                   <div className="text-xs text-muted-foreground shrink-0">
@@ -225,13 +227,13 @@ export function AddEntryDialog({ open, onOpenChange, date, mealLabel, editEntry 
                   <Input
                     id="portions"
                     type="number"
-                    min="0.25"
-                    step="0.25"
+                    min="0.01"
+                    step="any"
                     value={portions}
-                    onChange={(e) => setPortions(Math.max(0.25, Number(e.target.value) || 1))}
+                    onChange={(e) => setPortions(Math.max(0.01, Number(e.target.value) || 1))}
                   />
                   <p className="text-xs text-muted-foreground">
-                    Ułamki działają (np. 0.5, 1.5) — wartości makro i koszt zostaną przeliczone.
+                    Dowolny ułamek (np. 0.25, 1.5, 2) — makra i koszt zostaną przeliczone.
                   </p>
                 </div>
                 {!isEdit && (
@@ -290,16 +292,11 @@ export function AddEntryDialog({ open, onOpenChange, date, mealLabel, editEntry 
                       </div>
                     </div>
                     <div className="flex items-center gap-1.5">
-                      <Input
-                        type="number"
-                        min="0"
-                        step="1"
-                        className="w-20 h-8"
+                      <GramsInput
                         value={it.grams}
-                        onChange={(e) => {
-                          const v = Number(e.target.value);
-                          setItems((arr) => arr.map((a, i) => (i === idx ? { ...a, grams: Number.isNaN(v) ? 0 : v } : a)));
-                        }}
+                        onChange={(grams) =>
+                          setItems((arr) => arr.map((a, i) => (i === idx ? { ...a, grams } : a)))
+                        }
                       />
                       <span className="text-xs text-muted-foreground">g</span>
                     </div>
@@ -319,7 +316,7 @@ export function AddEntryDialog({ open, onOpenChange, date, mealLabel, editEntry 
               onPick={(product) => {
                 setItems((arr) => {
                   if (arr.some((a) => a.product.id === product.id)) return arr;
-                  return [...arr, { product, grams: 100 }];
+                  return [...arr, { product, grams: "" }];
                 });
               }}
               excludeIds={items.map((it) => it.product.id)}

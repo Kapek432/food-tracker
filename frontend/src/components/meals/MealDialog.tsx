@@ -10,11 +10,12 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { GramsInput } from "@/components/ui/grams-input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { ProductPicker } from "@/components/products/ProductPicker";
 import { mealsApi, type Product, getErrorMessage } from "@/lib/api";
-import { formatNumber, formatPLN } from "@/lib/utils";
+import { formatNumber, formatPLN, gramsToInput, parseGramsInput } from "@/lib/utils";
 import { useToast } from "@/components/ui/toast";
 
 interface MealDialogProps {
@@ -26,7 +27,7 @@ interface MealDialogProps {
 interface BuilderItem {
   productId: number;
   product: Product;
-  grams: number;
+  grams: string;
 }
 
 export function MealDialog({ open, onOpenChange, mealId }: MealDialogProps) {
@@ -51,7 +52,7 @@ export function MealDialog({ open, onOpenChange, mealId }: MealDialogProps) {
         mealQ.data.items.map((it) => ({
           productId: it.productId,
           product: it.product,
-          grams: it.grams,
+          grams: gramsToInput(it.grams),
         })),
       );
     } else if (!mealId) {
@@ -66,7 +67,7 @@ export function MealDialog({ open, onOpenChange, mealId }: MealDialogProps) {
       const payload = {
         name: name.trim(),
         prepPortions,
-        items: items.map((it) => ({ productId: it.productId, grams: it.grams })),
+        items: items.map((it) => ({ productId: it.productId, grams: parseGramsInput(it.grams) })),
       };
       if (mealId) return mealsApi.update(mealId, payload);
       return mealsApi.create(payload);
@@ -82,13 +83,14 @@ export function MealDialog({ open, onOpenChange, mealId }: MealDialogProps) {
 
   const totals = items.reduce(
     (acc, it) => {
-      const f = it.grams / 100;
+      const g = parseGramsInput(it.grams);
+      const f = g / 100;
       acc.calories += it.product.caloriesPer100g * f;
       acc.protein += it.product.proteinPer100g * f;
       acc.fat += it.product.fatPer100g * f;
       acc.carbs += it.product.carbsPer100g * f;
       if (it.product.pricePerGram !== null) {
-        acc.cost += it.product.pricePerGram * it.grams;
+        acc.cost += it.product.pricePerGram * g;
       } else {
         acc.costKnown = false;
       }
@@ -98,6 +100,7 @@ export function MealDialog({ open, onOpenChange, mealId }: MealDialogProps) {
   );
 
   const portionFactor = prepPortions > 0 ? 1 / prepPortions : 1;
+  const allGramsValid = items.length > 0 && items.every((it) => parseGramsInput(it.grams) > 0);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -124,11 +127,14 @@ export function MealDialog({ open, onOpenChange, mealId }: MealDialogProps) {
             <Input
               id="prep"
               type="number"
-              min="1"
-              step="1"
+              min="0.01"
+              step="any"
               value={prepPortions}
-              onChange={(e) => setPrepPortions(Math.max(1, Number(e.target.value) || 1))}
+              onChange={(e) => setPrepPortions(Math.max(0.01, Number(e.target.value) || 1))}
             />
+            <p className="text-xs text-muted-foreground">
+              Dowolny ułamek (np. 0.5, 1.25, 4) — makra „na porcję” dzielą się przez tę liczbę.
+            </p>
           </div>
         </div>
 
@@ -152,16 +158,11 @@ export function MealDialog({ open, onOpenChange, mealId }: MealDialogProps) {
                     </div>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <Input
-                      type="number"
-                      min="0"
-                      step="1"
-                      className="w-20 h-8"
+                    <GramsInput
                       value={it.grams}
-                      onChange={(e) => {
-                        const v = Number(e.target.value);
-                        setItems((arr) => arr.map((a, i) => (i === idx ? { ...a, grams: Number.isNaN(v) ? 0 : v } : a)));
-                      }}
+                      onChange={(grams) =>
+                        setItems((arr) => arr.map((a, i) => (i === idx ? { ...a, grams } : a)))
+                      }
                     />
                     <span className="text-xs text-muted-foreground">g</span>
                   </div>
@@ -186,7 +187,7 @@ export function MealDialog({ open, onOpenChange, mealId }: MealDialogProps) {
               setItems((arr) => {
                 const existing = arr.find((it) => it.productId === product.id);
                 if (existing) return arr;
-                return [...arr, { productId: product.id, product, grams: 100 }];
+                return [...arr, { productId: product.id, product, grams: "" }];
               });
             }}
             excludeIds={items.map((it) => it.productId)}
@@ -214,7 +215,7 @@ export function MealDialog({ open, onOpenChange, mealId }: MealDialogProps) {
           <Button
             type="button"
             onClick={() => save.mutate()}
-            disabled={!name.trim() || items.length === 0 || save.isPending}
+            disabled={!name.trim() || !allGramsValid || save.isPending}
           >
             {save.isPending ? "Zapisywanie…" : mealId ? "Zapisz" : "Utwórz posiłek"}
           </Button>

@@ -10,6 +10,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { GramsInput } from "@/components/ui/grams-input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -22,7 +23,7 @@ import {
   type RecognizedItem,
 } from "@/lib/api";
 import { useToast } from "@/components/ui/toast";
-import { cn, formatNumber } from "@/lib/utils";
+import { cn, formatNumber, gramsToInput, parseGramsInput } from "@/lib/utils";
 import { ProductDialog } from "@/components/products/ProductDialog";
 import { MEAL_SLOT_IDS } from "@/lib/mealSlots";
 
@@ -38,7 +39,7 @@ interface ReviewRow {
   recognizedName: string;
   confidence: number | null;
   productId: number | null;
-  grams: number;
+  grams: string;
   suggestedMacros: {
     caloriesPer100g: number | null;
     proteinPer100g: number | null;
@@ -86,7 +87,7 @@ export function AIScanDialog({ open, onOpenChange, date, mealLabel }: AIScanDial
         recognizedName: r.name,
         confidence: r.confidence,
         productId: r.match?.productId ?? null,
-        grams: r.estimatedGrams,
+        grams: gramsToInput(r.estimatedGrams),
         suggestedMacros: r.suggestedMacros,
       }));
       setReview(rows);
@@ -110,8 +111,8 @@ export function AIScanDialog({ open, onOpenChange, date, mealLabel }: AIScanDial
   const addToDiary = useMutation({
     mutationFn: () => {
       const items = review
-        .filter((r) => r.productId !== null && r.grams > 0)
-        .map((r) => ({ productId: r.productId as number, grams: r.grams }));
+        .filter((r) => r.productId !== null && parseGramsInput(r.grams) > 0)
+        .map((r) => ({ productId: r.productId as number, grams: parseGramsInput(r.grams) }));
       if (items.length === 0) throw new Error("Brak prawidłowych produktów do dodania");
       return diaryApi.add({ date, mealLabel: chosenLabel, items });
     },
@@ -147,7 +148,7 @@ export function AIScanDialog({ open, onOpenChange, date, mealLabel }: AIScanDial
   };
 
   const products = productsQ.data ?? [];
-  const validRowCount = review.filter((r) => r.productId !== null && r.grams > 0).length;
+  const validRowCount = review.filter((r) => r.productId !== null && parseGramsInput(r.grams) > 0).length;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -393,13 +394,7 @@ function ReviewItemRow({
                 </option>
               ))}
             </select>
-            <Input
-              type="number"
-              min="1"
-              value={row.grams}
-              onChange={(e) => onChange({ grams: Number(e.target.value) || 0 })}
-              className="w-20"
-            />
+            <GramsInput value={row.grams} onChange={(grams) => onChange({ grams })} />
             <span className="text-xs text-muted-foreground">g</span>
           </div>
           {!isMatched && (

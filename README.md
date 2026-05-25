@@ -46,6 +46,18 @@ W trybie **`npm run dev`** frontend Vite używa **HTTPS** z automatycznym certyf
 
 **Ograniczenie:** tylko w domowej sieci, przy włączonym PC — produkcja w internecie to osobny hosting z prawdziwym certyfikatem (np. Let's Encrypt).
 
+## AI (Gemini)
+
+Wymaga **`GEMINI_API_KEY`** w `backend/.env` (opcjonalnie **`GEMINI_MODEL`**, domyślnie `gemini-2.5-flash`).
+
+| Funkcja | Endpoint | UI |
+|--------|----------|-----|
+| Skan zdjęcia → składniki do dziennika | `POST /api/ai/recognize` | Dziennik → „Skanuj zdjęcie” |
+| Propozycja nowego posiłku (baza + nowe składniki) | `POST /api/ai/suggest-meal` | Posiłki → „Zaproponuj z AI” |
+| Feedback do propozycji | `POST /api/ai/suggest-meal/feedback` | 👍 / 👎 w dialogu propozycji |
+
+**Ręczny test propozycji posiłku:** (1) brak klucza API → komunikat 503, (2) pusta baza produktów → propozycja z dopasowaniem ręcznym, (3) baza + posiłki → nazwy z listy produktów, (4) 👎 + komentarz + „Generuj ponownie” → inna propozycja, (5) „Utwórz posiłek” → widoczny na liście Posiłków.
+
 ## Inne polecenia
 
 - `npm run seed` — ponowne wypełnienie bazy danymi przykładowymi
