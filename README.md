@@ -1,203 +1,173 @@
-# Food App — śledzenie posiłków i kosztów
+# Food App
 
-Lokalna aplikacja w stylu Fitatu / MyFitnessPal: produkty z makrami i cenami, posiłki, dziennik dzienny, statystyki, planer, lista zakupów, eksport CSV, asystent AI do rozpoznawania zdjęć i podsuwania propozycji posiłków.
+Food App to lokalna aplikacja do planowania posiłków i kontrolowania wydatków na jedzenie. Zapisujesz produkty i przepisy, układasz jadłospis, a z planu tworzysz listę zakupów z uwzględnieniem zapasów. Dziennik pokazuje, ile kalorii, makroskładników i pieniędzy przypada na każdy posiłek.
 
-## Stack
+![Widok Dzisiaj z bilansem kalorii, budżetem, nawodnieniem i kartami posiłków](docs/screenshots/today.png)
 
-- **Backend**: Node.js + Express + TypeScript + Prisma + SQLite + zod
-- **Frontend**: React 18 + Vite + TypeScript + Tailwind CSS + Radix UI + Recharts + TanStack Query + React Router
+[Uruchomienie](#uruchomienie) · [Funkcje](#funkcje) · [Galeria](#galeria) · [Konfiguracja](#konfiguracja) · [Rozwój i testy](#rozwój-i-testy)
 
-## Wymagania
+## Uruchomienie
 
-- Node.js ≥ 20
-- npm ≥ 10
-
-## Start (pierwsze uruchomienie)
+Przygotuj Node.js 22.13+ lub 24 LTS oraz npm 10 lub nowszy. Przy pierwszym uruchomieniu wykonaj w katalogu głównym projektu poniższe polecenia. Jeśli masz własny plik `backend/.env`, pomiń kopiowanie.
 
 ```bash
-npm run setup    # instaluje zależności, migruje bazę, dodaje seed
-npm run dev      # backend (:3001) + frontend (:5173)
-```
-
-Otwórz [http://localhost:5173](http://localhost:5173). Vite proxy przekazuje `/api` na backend (`127.0.0.1:3001`).
-
-## Codzienne uruchamianie
-
-```bash
+cp -n backend/.env.example backend/.env
+npm run setup
 npm run dev
 ```
 
-## Funkcjonalności
+Otwórz [localhost:5173](http://localhost:5173). Vite przekazuje żądania `/api` do serwera na porcie 3001. Instalator tworzy bazę SQLite, stosuje migracje i dodaje przykładowy profil, 15 produktów, 6 tagów i 5 sklepów. Do kolejnych uruchomień wystarczy `npm run dev`.
 
-### Dashboard
+**Na początek** uzupełnij profil i cele, a w zakładce **Posiłki** utwórz pierwszy przepis. Jeśli ugotujesz cztery porcje o łącznej masie 1200 g, możesz zapisać w dzienniku jedną porcję lub odważyć 300 g. Obie ilości odpowiadają jednej czwartej kalorii i kosztu przepisu.
 
-- Dzienne podsumowanie kalorii i makr (białko / tłuszcz / węglowodany) z wykresami pierścieni i pasków celów.
-- Lista wpisów z bieżącego dnia, licznik wody, mini-wykres 7 dni.
-- Skróty do dodawania wpisów do dziennika i otwierania profilu.
+## Funkcje
 
-### Produkty
+### Dzisiaj i dziennik
 
-- Pełny CRUD produktów z makrami na 100 g, oznaczaniem **ulubionych** i tagami.
-- **Porcje opakowań** — dowolna nazwa + gramy (np. „opakowanie 500 g”, „kromka 30 g”).
-- **Ceny w sklepach** + historia cen, automatyczne obliczanie ceny za gram i za 100 g.
-- **Open Food Facts** — wyszukiwanie po nazwie (przez backend-proxy, z poprawnym `User-Agent`), import do lokalnej bazy jednym kliknięciem.
+- **Dzisiaj** pokazuje kalorie pozostałe do celu lub nadwyżkę, spożycie białka, tłuszczu i węglowodanów, nawodnienie oraz budżet dnia, tygodnia lub miesiąca. Karty posiłków otwierają szczegóły wpisów. Z wykresu kalorii lub kosztów za ostatnie 7 dni przejdziesz do wybranej daty.
+- **Dziennik** ma sześć zwijanych sekcji od śniadania do kolacji. Do każdej dodasz przepis, zestaw produktów lub jeden z ostatnio jedzonych posiłków z zapamiętaną ilością. Możesz wyszukać przepis, zmienić gramy lub liczbę porcji i zapisać zawartość sekcji jako przepis.
+- Wpisy można przenosić między sekcjami, a cały dzień lub wybrane posiłki kopiować na inną datę. Przycisk **Cofnij** w powiadomieniu pozwala odwrócić dodanie, edycję, usunięcie, przeniesienie, kopiowanie lub zapis jadłospisu.
+- Licznik wody pozwala dodawać i korygować ilości. Alerty budżetowe sygnalizują przekroczenie limitów. Symbol `(~)` przy koszcie sekcji oznacza, że tylko część wpisów ma znaną cenę.
+- **Aktywność** pozwala zapisać datę i czas treningu. Dla biegu podajesz dystans i widzisz tempo w min/km. Przy treningu siłowym możesz oznaczyć górę lub dół ciała. Wpisy można edytować i usuwać.
 
-### Posiłki
+### Produkty i ceny
 
-- Tworzenie i edycja posiłków z listy produktów, gramy na każdy składnik.
-- **Meal-prep**: dowolna **ułamkowa** liczba porcji (np. `0.5`, `1.25`, `2.75`) — makra i koszty „na porcję” liczone automatycznie.
-- Ulubione, wyszukiwanie, podgląd kosztu całości i porcji.
-- **AI: Zaproponuj posiłek** — wybór smaku (słodko / słono / mix / bez preferencji), opcjonalne składniki i uwagi, propozycja Gemini z dopasowaniem do produktów w bazie i nowymi pomysłami; możliwość dodania nowego składnika do bazy z szacowanymi makrami; ocena pozytywna / negatywna + komentarz i generowanie ponownie.
+- Własna baza produktów obsługuje dodawanie, wyszukiwanie, edycję, usuwanie, tagi i ulubione. Każdy produkt ma wartości odżywcze na 100 g. Możesz uzupełnić błonnik, cukry, tłuszcze nasycone, sól, alergeny i kod EAN.
+- Nazwane porcje pozwalają przeliczać kromki, sztuki i opakowania na gramy. Dla produktu można zapisać ceny w różnych sklepach, przejrzeć historię i porównać koszt za 100 g.
+- Wyszukiwarka [Open Food Facts](https://world.openfoodfacts.org) obsługuje nazwę od dwóch znaków oraz kod kreskowy wpisany ręcznie lub zeskanowany aparatem. Wybrany produkt można zaimportować do lokalnej bazy. Dane Open Food Facts są dostępne na licencji ODbL.
 
-### Dziennik
+### Posiłki i przepisy
 
-- Dowolna data (przewijanie dzień w przód / wstecz, skrót „Dziś”).
-- Sloty posiłków (Śniadanie, Drugie śniadanie, Obiad, Podwieczorek, Kolacja, Przekąski) — **zwijanie i rozwijanie** klikiem w nagłówek.
-- Wpis może być pełnym **posiłkiem z bazy** (z liczbą porcji, ułamki dozwolone) lub zestawem **ad-hoc** (produkty + gramy).
-- **Kopiowanie dnia** (lub wybranych slotów) z innej daty.
-- **Zapis slotu jako posiłek** — szybkie utworzenie szablonu z bieżącego dnia.
-- **Edycja istniejącego wpisu**: zmiana porcji, składników, gramatury.
-- **Licznik wody** z celem dziennym.
-- **Alerty budżetowe** — banner gdy dzień / tydzień / miesiąc przekroczy próg.
-- **AI: Skanuj zdjęcie** — rozpoznanie składników z fotki dania (Gemini Vision), dopasowanie do produktów z bazy, edycja gramów, dodanie do dziennika.
+- Przepis zawiera składniki z gramaturą, liczbę porcji, opcjonalną masę po przygotowaniu, czas wykonania i ocenę. Aplikacja przelicza wartości odżywcze i koszty całego dania oraz porcji. Możesz podać ułamkową liczbę porcji, np. 1,25.
+- Instrukcję przygotowania zapiszesz w Markdown. Podgląd wyświetla m.in. nagłówki, listy i tabele. Przepisy możesz wyszukiwać, oznaczać jako ulubione i przypinać do listy **Do zrobienia**.
+- Aplikacja dobiera zdjęcie poglądowe z lokalnej galerii na podstawie nazwy i składników. Przy oddzielnych wpisach bierze pod uwagę produkty w całej sekcji. Jeśli nie rozpozna potrawy, wyświetla ikonę.
+- Kliknięcie miniatury w dzienniku, szczegółach dnia lub edycji przepisu otwiera wybór zdjęcia. Możesz wrócić do dopasowania automatycznego lub wgrać JPG, PNG albo WebP do 15 MB. Przeglądarka zmniejsza dłuższy bok do maksymalnie 1000 px i zapamiętuje wybór niezależnie od gramatury.
 
-### Planer
+### Planer i generator jadłospisu
 
-- Widok tygodnia z drag-and-drop wpisów między slotami i dniami.
-- Szybkie dodawanie posiłku z bazy do wybranego dnia / slotu.
-- Kopiowanie zawartości dnia do innego dnia.
+Planer i dziennik korzystają z tych samych wpisów. W planerze wybierasz dzień tygodnia, sprawdzasz sumy dla posiłków i dodajesz przepisy. Wpisy możesz przenosić przeciągnięciem, kliknięciem lub klawiaturą. Możesz też skopiować dzień lub sekcję i przejść do zakupów na wybrany tydzień.
 
-### Lista zakupów
+- **Uzupełnij dzień** dobiera porcje do pozostałych kalorii, makroskładników i budżetu. Dostępne są filtry zapasów, kosztu i powtórek.
+- **Ułóż jadłospis** proponuje przepisy do pustych sekcji tygodnia od dziś, zachowując istniejące wpisy. W podglądzie możesz zablokować wybrane dania, ponowić losowanie pozostałych i zapisać cały plan jednocześnie.
+- Generator działa lokalnie na zapisanych przepisach. Uwzględnia do sześciu posiłków dziennie, oceny, ulubione, historię, zapasy, preferowane i wykluczone składniki oraz czas przygotowania. Może preferować wspólny obiad na dwa dni.
 
-- Agregacja produktów z wybranego zakresu dat z dziennika.
-- Grupowanie **po sklepie** (najtańszy sklep dla danego produktu).
-- Szacowany koszt całości na podstawie cen w sklepach.
+<details>
+<summary>Jak generator dobiera porcje i uwzględnia budżet?</summary>
 
-### Statystyki
+Porcje mieszczą się w zakresie od 0,5 do 2 ze skokiem 0,25. Cele kaloryczne i makroskładniki służą do oceny dopasowania. Generator wybiera najniższy z dostępnych limitów dziennych wyliczonych z budżetu dnia, tygodnia podzielonego przez 7 i miesiąca podzielonego przez 30. Sprawdza też środki pozostałe na tydzień i miesiąc. Przy ustalonym budżecie pomija przepisy bez ceny. Brak cen we wcześniejszych wpisach może zaniżać oszacowanie wydatków.
 
-- Podsumowania **tygodniowe** i **miesięczne**: kalorie, makra, koszt, woda.
-- Średnie dzienne i totale, wykresy makr.
-- **Porównanie** bieżącego okresu z poprzednim (procentowe delty).
-- **Top** produkty i posiłki w wybranym zakresie.
-- **Rankingi** produktów: najtańsze źródło białka / kalorii.
+Filtry składników dopasowują fragmenty nazw. Przy ustawionym limicie czasu generator pomija przepisy bez podanego czasu przygotowania.
 
-### Raporty
+</details>
 
-- Eksport CSV: dziennik (z wybraną datą od–do) i posiłki.
-- Drukowalny raport wydatków (CSS `@media print`).
+### Zakupy i spiżarnia
 
-### Cele
+1. **Utwórz listę** dla wybranego okresu. Aplikacja sumuje składniki, uwzględnia zapasy i minimalne rezerwy oraz sugeruje pełne opakowania. Zapisana lista zachowuje stan z chwili utworzenia. Po zmianie planu możesz ją wygenerować ponownie.
+2. **Podczas zakupów** dodawaj własne pozycje, zmieniaj ilości i sklepy, odhaczaj produkty i usuwaj kupione pozycje. Listę roboczą możesz przełączyć w tryb zakupów, zakończyć i dodać zakupy do spiżarni.
+3. **W spiżarni** ustaw ilość w gramach, minimalny zapas i termin ważności. Filtry pokazują niski stan, produkty po terminie i te z terminem w ciągu trzech dni. Funkcja **Co mogę ugotować?** wyszukuje dania z dostępnych składników. Rejestr strat podaje masę i szacunkowy koszt wyrzuconej żywności.
+4. **Odlicz ze spiżarni** odejmuje dostępne składniki wpisu. Zmiana ilości przelicza zużycie, a usunięcie wpisu zwraca gramy do istniejących zapasów. Możesz włączyć domyślne odliczanie dla dzisiaj i wcześniejszych dni. Planowanie i kopiowanie pozostawiają zapasy bez zmian. Kolejne listy zakupów pomijają rozliczone wpisy.
 
-- Kalkulator BMR i TDEE z profilu (wzrost, waga, wiek, płeć, aktywność).
-- Ustawianie celów dziennych: kalorie, białko, tłuszcz, węglowodany, liczba posiłków, woda.
-- Budżet dzienny / tygodniowy / miesięczny w PLN.
+### Profil, cele i postępy
 
-### Profil
+- Na podstawie płci, daty urodzenia, wzrostu, masy ciała i aktywności aplikacja szacuje podstawową przemianę materii (BMR) i całkowite dzienne zapotrzebowanie energetyczne (TDEE).
+- Możesz ustawić kalorie na podstawie TDEE, wybrać ilość białka na kilogram masy ciała i proporcje makroskładników lub wpisać własne cele. Pozostałe ustawienia obejmują wodę, liczbę posiłków, docelową wagę, planowaną zmianę tygodniową i trzy limity wydatków w PLN.
+- **Postępy** pokazują historię masy ciała i obwodów talii, klatki piersiowej, bioder, uda i ramienia, wykresy dla wybranego okresu oraz średnie z 7 i 30 dni.
 
-- Imię, płeć, data urodzenia, wzrost, waga, poziom aktywności — wszystkie dane bazowe dla kalkulatora i celów.
+### Statystyki, raporty i kopie danych
 
-### UX
+- Podsumowania tygodniowe i miesięczne obejmują kalorie, makroskładniki, koszty, wodę i dodatkowe składniki odżywcze. W bieżącym okresie średnie obejmują dni do dziś. Możesz porównać okresy, sprawdzić najczęściej wybierane produkty i posiłki oraz rankingi kosztu białka i kalorii.
+- **Analiza i kalendarz** pokazuje 14 tygodni z odnośnikami do dziennika, zestawienia 7 i 30 dni oraz bieżącego miesiąca. Obejmuje rozkład kalorii, koszt 100 g białka, różnorodność produktów, dni treningowe i bez treningu oraz zależność między spożyciem energii a wagą.
+- **Raporty** umożliwiają eksport dziennika z zakresu dat i posiłków do CSV oraz wydruk raportu wydatków i jakości diety.
+- Kopia JSON obejmuje dane z bazy SQLite. Import pokazuje podgląd liczby rekordów i po potwierdzeniu **zastępuje bieżące dane**. Własne zdjęcia w IndexedDB i preferencje przeglądarki pozostają poza kopią.
 
-- **Pole wagi** (gramy) zaczyna od pustego (bez wymuszania `0`), wpisywanie przecinka / kropki, zaznaczanie wartości przy focusie.
-- Tryb **jasny i ciemny** (toggle w sidebarze, zapamiętywany w `localStorage`).
-- Pełna nawigacja po klawiaturze, focus ring, responsywne layouty (desktop sidebar + mobile top-nav).
+### Wygląd i nawigacja
 
-## API (główne endpointy)
+- Do wyboru masz jasny i ciemny motyw, 10 palet, tryb kompaktowy, gradienty, widoczność zdjęć, awatar i powitanie. Karty widoku **Dzisiaj** możesz ukrywać, przestawiać przeciągnięciem lub strzałkami i przywracać do układu domyślnego.
+- **Mój ogród** pokazuje regularność wpisów. Opcjonalne odznaki nagradzają tworzenie przepisów, regularność i różnorodność dań.
+- Na komputerze możesz zwinąć panel boczny. **Cmd+K** lub **Ctrl+K** otwiera wyszukiwarkę sekcji, przepisów i produktów. Na telefonie służy do tego menu **Więcej**. Przycisk **+** w dolnej nawigacji uwzględnia dzień wybrany w planerze.
 
+### Opcjonalny asystent Gemini
 
-| Obszar          | Endpoint                                                                    |
-| --------------- | --------------------------------------------------------------------------- |
-| Produkty        | `GET/POST/PUT/DELETE /api/products`, `…/favorite`, `…/portions`, `…/prices` |
-| Tagi            | `GET/POST/DELETE /api/tags`                                                 |
-| Sklepy          | `GET/POST /api/stores`                                                      |
-| Posiłki         | `GET/POST/PUT/DELETE /api/meals`, `…/favorite`                              |
-| Dziennik        | `GET/POST/PATCH/DELETE /api/diary`, `POST /api/diary/copy`                  |
-| Woda            | `GET/POST/DELETE /api/water`                                                |
-| Profil          | `GET/PUT /api/profile` (z BMR/TDEE)                                         |
-| Statystyki      | `GET /api/stats/macros`, `…/summary`, `…/compare`, `…/top`, `…/rankings`    |
-| Budżet          | `GET /api/budget/status`                                                    |
-| Lista zakupów   | `GET /api/shopping-list`                                                    |
-| AI              | `POST /api/ai/recognize`, `…/suggest-meal`, `…/suggest-meal/feedback`       |
-| Eksport         | `GET /api/export/diary.csv`, `…/meals.csv`                                  |
-| Open Food Facts | `GET /api/openfoodfacts/search`                                             |
+| Miejsce | Co możesz zrobić |
+| --- | --- |
+| Produkty | Prześlij zdjęcie etykiety lub opis. Sprawdź wartości na 100 g, sugerowany sklep, cenę i masę opakowania przed zapisem. |
+| Dziennik | Zeskanuj zdjęcie dania, dopasuj składniki do lokalnej bazy i popraw gramaturę. |
+| Posiłki | Wybierz smak, składniki i uwagi. Oceń propozycję, dodaj komentarz, wygeneruj kolejną wersję lub zapisz nowe składniki z szacowanymi wartościami. |
 
+Funkcje AI przekazują zdjęcia lub kontekst zapytania do Gemini. Propozycje wymagają sprawdzenia. Planer, dobór zdjęć z galerii i dziennik działają bez klucza API.
 
-## AI (Gemini)
+## Galeria
 
-Wymaga `**GEMINI_API_KEY`** w `backend/.env` (opcjonalnie `**GEMINI_MODEL**`, domyślnie `gemini-2.5-flash`).
+Zrzuty przedstawiają aplikację z przykładowymi danymi. Kliknij obraz, aby zobaczyć szczegóły.
 
+| Dziennik i aktywność | Przepisy |
+| --- | --- |
+| ![Dziennik z posiłkami i biegiem](docs/screenshots/diary.png) | ![Karty przepisów z czasem i wartościami na porcję](docs/screenshots/meals.png) |
+| **Plan tygodnia** | **Spiżarnia** |
+| ![Planer z podsumowaniem dni](docs/screenshots/planner.png) | ![Zapasy, terminy i minimalne ilości](docs/screenshots/pantry.png) |
+| **Statystyki** | **Postępy** |
+| ![Wykresy spożycia makroskładników](docs/screenshots/stats.png) | ![Historia pomiarów i trend wagi](docs/screenshots/progress.png) |
 
-| Funkcja                                                             | Endpoint                             | UI                                                                       |
-| ------------------------------------------------------------------- | ------------------------------------ | ------------------------------------------------------------------------ |
-| Rozpoznanie składników ze zdjęcia                                   | `POST /api/ai/recognize`             | Dziennik → **Skanuj zdjęcie**                                            |
-| Propozycja nowego posiłku (kontekst: baza + posiłki + nowe pomysły) | `POST /api/ai/suggest-meal`          | Posiłki → **Zaproponuj z AI**                                            |
-| Feedback do propozycji                                              | `POST /api/ai/suggest-meal/feedback` | przyciski oceny (pozytywna / negatywna) + komentarz w dialogu propozycji |
+| Dzisiaj na telefonie | Przepisy | Ustawienia |
+| --- | --- | --- |
+| ![Mobilny bilans dnia](docs/screenshots/mobile.png) | ![Mobilna lista przepisów](docs/screenshots/mobile-meals.png) | ![Palety i personalizacja](docs/screenshots/mobile-settings.png) |
 
+## Konfiguracja
 
-Brak klucza → endpoint zwraca `503` i UI pokazuje czytelny komunikat. Timeout requestu z frontu: 60 s.
+Skopiuj [backend/.env.example](backend/.env.example) do `backend/.env`. Aplikacja jest przeznaczona do pracy lokalnej z jednym profilem. API nie wymaga logowania. Nie wystawiaj go publicznie.
 
-## Open Food Facts
+| Zmienna | Znaczenie |
+| --- | --- |
+| `DATABASE_URL` | Wymagana ścieżka SQLite. `file:./dev.db` wskazuje na `backend/prisma/dev.db`. |
+| `PORT` | Port API, domyślnie 3001. Jeśli go zmieniasz, ustaw też `BACKEND_PORT` w środowisku procesu Vite. |
+| `GEMINI_API_KEY` | Klucz potrzebny do funkcji AI. Bez niego żądania generowania zwracają HTTP 503. |
+| `GEMINI_MODEL` | Domyślnie `gemini-2.5-flash`. |
+| `OFF_USER_AGENT` | Identyfikator klienta Open Food Facts. |
+| `OFF_BASE_URL` | Adres Open Food Facts, domyślnie `https://world.openfoodfacts.org`. |
 
-Wyszukiwanie zewnętrznej bazy idzie przez backend-proxy (poprawny `User-Agent`, brak problemów z CORS).
+### Aktualizacja istniejącej bazy
 
-- **API**: `GET /api/openfoodfacts/search?q=<min. 2 znaki>&limit=<1–25>` — zwraca `{ results: [...] }` z nazwą, kodem, makrami / 100 g i `sourceUrl` do karty OFF.
-- **UI**: w `ProductPicker` (dodawanie do dziennika / posiłku) po wpisaniu min. 2 znaków pojawia się sekcja OFF; **Dodaj** zapisuje produkt do lokalnej bazy.
-- Dane wg licencji **ODbL** — patrz [Open Food Facts](https://world.openfoodfacts.org).
-
-## Zmienne środowiskowe (`backend/.env`)
-
-
-| Zmienna          | Wymagana | Opis                                                                 |
-| ---------------- | -------- | -------------------------------------------------------------------- |
-| `DATABASE_URL`   | tak      | np. `file:./dev.db`                                                  |
-| `PORT`           | nie      | domyślnie `3001`                                                     |
-| `GEMINI_API_KEY` | dla AI   | klucz Google AI Studio                                               |
-| `GEMINI_MODEL`   | nie      | domyślnie `gemini-2.5-flash`                                         |
-| `CORS_ORIGINS`   | nie      | lista po przecinku dla deploya (pusta = lokalnie wszystko dozwolone) |
-| `OFF_USER_AGENT` | nie      | identyfikator klienta dla OFF                                        |
-| `OFF_BASE_URL`   | nie      | inny host OFF, domyślnie `https://world.openfoodfacts.org`           |
-
-
-## Skrypty npm
-
-
-| Komenda                       | Opis                                                          |
-| ----------------------------- | ------------------------------------------------------------- |
-| `npm run setup`               | instalacja + `prisma db push` + seed                          |
-| `npm run dev`                 | równolegle backend (`tsx watch`) i frontend (`vite`)          |
-| `npm run build`               | build produkcyjny backendu (`tsc`) + frontendu (`vite build`) |
-| `npm run seed`                | wypełnienie bazy danymi przykładowymi                         |
-| `npm install`                 | po instalacji odpala `postinstall` → `prisma generate`        |
-| `npm -w backend run db:reset` | usunięcie bazy, db push, seed (uważaj — kasuje dane)          |
-
-
-## Struktura
-
-```
-food-app/
-├── backend/                # Express + Prisma (REST API na :3001)
-│   ├── src/
-│   │   ├── routes/         # produkty, posiłki, dziennik, statystyki, AI, …
-│   │   ├── lib/            # prisma client, fuzzy match, helpers
-│   │   ├── schemas/        # zod
-│   │   └── middleware/     # error handler
-│   └── prisma/             # schema.prisma + seed.ts (+ lokalna baza .db)
-└── frontend/               # Vite + React (UI na :5173, proxy /api → :3001)
-    ├── src/
-    │   ├── routes/         # strony (Dashboard, Produkty, Posiłki, …)
-    │   ├── components/     # diary, meals, products, layout, ui
-    │   ├── lib/            # api.ts, utils.ts, mealSlots.ts
-    │   └── styles/         # Tailwind global
-    └── index.html
-```
-
-## Migracja bazy po `git pull`
-
-Po pobraniu zmian z polami liczbowymi (`prepPortions: Float`) wystarczy:
+Zatrzymaj aplikację i wykonaj kopię pliku bazy. Po pobraniu zmian uruchom w katalogu głównym projektu poniższe polecenia.
 
 ```bash
-npm install
-cd backend && npx prisma db push --accept-data-loss
+npm ci
+npm -w backend run db:migrate
 ```
 
-`prisma db push` jest też wywoływany automatycznie przy `npm start` po stronie backendu (przydatne w środowiskach typu Railway / Docker).
+Jeśli baza powstała przez `prisma db push` i nie ma historii migracji, sprawdź zgodność jej schematu z [migracją bazową](backend/prisma/migrations/00000000000000_baseline/migration.sql). Tylko dla zgodnej bazy bez historii wykonaj `npm -w backend run db:baseline` przed `db:migrate`. Polecenie oznacza schemat bazowy jako zastosowany. Nie uruchamiaj go na pustej bazie.
+
+## Rozwój i testy
+
+Projekt korzysta z npm workspaces. W [frontend/src](frontend/src) znajdują się widoki React 18, komponenty i klient API. Interfejs wykorzystuje TypeScript, Vite, Tailwind CSS, Radix UI, React Router, TanStack Query i Recharts. [backend/src](backend/src) zawiera serwer Express, walidację Zod i logikę aplikacji. [backend/prisma](backend/prisma) zawiera schemat SQLite, migracje i dane startowe.
+
+| Polecenie | Działanie |
+| --- | --- |
+| `npm run setup` | Instaluje zależności, przygotowuje bazę i dodaje dane startowe. |
+| `npm run dev` | Uruchamia backend i frontend z automatycznym przeładowaniem. |
+| `npm run build` | Kompiluje backend i buduje frontend do katalogów `dist`. |
+| `npm test` / `npm run test:watch` | Uruchamia [testy Vitest](tests) jednorazowo lub po zmianach plików. |
+| `npx playwright install chromium` | Instaluje przeglądarkę przed pierwszym uruchomieniem testów E2E. |
+| `npm run test:e2e` | Buduje aplikację i uruchamia [Playwright](e2e) dla telefonu, tabletu i komputera na portach 3010 i 5180. |
+| `npm run seed` | Dodaje dane startowe. Produkty są wstawiane tylko przy pustej tabeli produktów. |
+| `npm -w backend run db:reset` | **Usuwa lokalny plik dev.db** i uruchamia konfigurację bazy. Używaj wyłącznie dla danych przeznaczonych do usunięcia. |
+
+Vitest i Playwright przygotowują oddzielne tymczasowe bazy SQLite z migracjami, produktami, przepisem i wpisem w dzienniku. Testy nie wymagają własnego dziennika ani klucza Gemini.
+
+<details>
+<summary>Główne ścieżki REST API</summary>
+
+Wszystkie ścieżki mają prefiks `/api`. Stan serwera sprawdzisz przez `GET /api/health`. Szczegóły metod i parametrów znajdują się w [kodzie tras](backend/src/routes).
+
+| Obszar | Ścieżki |
+| --- | --- |
+| Produkty | `/products`, `/products/barcode/:barcode`, `/products/:id/portions`, `/products/:id/prices`, `/products/:id/favorite`, `/tags`, `/stores` |
+| Przepisy | `/meals`, `/meals/:id`, `/meals/:id/favorite` |
+| Dziennik i planer | `/diary`, `/diary/week`, `/diary/copy`, `/diary/recent`, `/diary/preferences`, `/diary/plan`, `/diary/undo-add`, `/diary/:id/stock` |
+| Profil i aktywność | `/profile`, `/water`, `/activities`, `/measurements`, `/measurements/trend` |
+| Analiza | `/stats/insights`, `/stats/activity`, `/stats/macros`, `/stats/nutrients`, `/stats/summary`, `/stats/compare`, `/stats/top`, `/stats/rankings`, `/budget/status` |
+| Zakupy i zapasy | `/shopping-list`, `/shopping-list/lists`, `/shopping-list/items/:id`, `/pantry`, `/pantry/:productId`, `/pantry/waste`, `/pantry/complete-shopping` |
+| Raporty i kopie | `/export/diary.csv`, `/export/meals.csv`, `/backup/export`, `/backup/import/preview`, `/backup/import` |
+| Gemini | `/ai/recognize`, `/ai/suggest-product`, `/ai/suggest-meal`, `/ai/suggest-meal/feedback` |
+| Open Food Facts | `/openfoodfacts/search`, `/openfoodfacts/barcode/:barcode` |
+
+</details>
