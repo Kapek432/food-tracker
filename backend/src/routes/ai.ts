@@ -31,8 +31,8 @@ const suggestMealFeedbackSchema = z.object({
   suggestionId: z.string().uuid(),
   rating: z.enum(["up", "down"]),
   comment: z.string().max(2000).optional(),
-  request: z.record(z.unknown()).optional(),
-  suggestion: z.record(z.unknown()).optional(),
+  request: z.record(z.string(), z.unknown()).optional(),
+  suggestion: z.record(z.string(), z.unknown()).optional(),
 });
 
 function requireGemini() {

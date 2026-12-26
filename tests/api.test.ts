@@ -5,6 +5,23 @@ import { prisma } from "../backend/src/lib/prisma";
 
 const app = createApp();
 
+describe("local API access", () => {
+  it.each(["localhost:5173", "127.0.0.1:5180"])("accepts requests through %s", async (host) => {
+    const response = await request(app).get("/api/health")
+      .set("Host", host).set("Origin", `http://${host}`).expect(200);
+    expect(response.headers["access-control-allow-origin"]).toBeUndefined();
+  });
+
+  it.each(["https://example.org", "null", "http://localhost:9000"])("rejects origin %s", async (origin) => {
+    await request(app).post("/api/backup/import/preview")
+      .set("Host", "localhost:5173").set("Origin", origin).send({}).expect(403);
+  });
+
+  it("rejects a non-local host even without an Origin header", async () => {
+    await request(app).get("/api/health").set("Host", "localhost.example.org:3001").expect(403);
+  });
+});
+
 describe("roadmap API", () => {
   it("creates a product with its reviewed price and reuses the selected store", async () => {
     const store = await prisma.store.findFirstOrThrow();
@@ -48,6 +65,9 @@ describe("roadmap API", () => {
   it("exports a versioned backup and exposes migrated tables", async () => {
     const response = await request(app).get("/api/backup/export").expect(200);
     expect(response.body.schemaVersion).toBe(1);
+    const preview = await request(app).post("/api/backup/import/preview").send(response.body).expect(200);
+    expect(preview.body.counts.products).toBe(response.body.data.products.length);
+    expect(preview.body.counts.meals).toBe(response.body.data.meals.length);
     const tables = await prisma.$queryRawUnsafe<Array<{ name: string }>>("SELECT name FROM sqlite_master WHERE type='table'");
     expect(tables.map((table) => table.name)).toEqual(expect.arrayContaining(["ShoppingList", "PantryStock", "BodyMeasurement"]));
   });

@@ -49,23 +49,24 @@ async function createBackup() {
   };
 }
 
+const backupRows = z.array(z.record(z.string(), z.unknown()));
 const backupSchema = z.object({
   schemaVersion: z.literal(SCHEMA_VERSION),
   exportedAt: z.string(),
   data: z.object({
-    profile: z.array(z.record(z.unknown())),
-    tags: z.array(z.record(z.unknown())),
-    stores: z.array(z.record(z.unknown())),
-    products: z.array(z.record(z.unknown())),
-    meals: z.array(z.record(z.unknown())),
-    diaryEntries: z.array(z.record(z.unknown())),
-    waterLogs: z.array(z.record(z.unknown())),
-    feedback: z.array(z.record(z.unknown())),
-    shoppingLists: z.array(z.record(z.unknown())),
-    pantryStocks: z.array(z.record(z.unknown())),
-    bodyMeasurements: z.array(z.record(z.unknown())),
-    wasteLogs: z.array(z.record(z.unknown())).default([]),
-    activityLogs: z.array(z.record(z.unknown())).default([]),
+    profile: backupRows,
+    tags: backupRows,
+    stores: backupRows,
+    products: backupRows,
+    meals: backupRows,
+    diaryEntries: backupRows,
+    waterLogs: backupRows,
+    feedback: backupRows,
+    shoppingLists: backupRows,
+    pantryStocks: backupRows,
+    bodyMeasurements: backupRows,
+    wasteLogs: backupRows.default([]),
+    activityLogs: backupRows.default([]),
   }),
 });
 

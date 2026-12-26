@@ -114,7 +114,7 @@ Zrzuty przedstawiają aplikację z przykładowymi danymi. Kliknij obraz, aby zob
 
 ## Konfiguracja
 
-Skopiuj [backend/.env.example](backend/.env.example) do `backend/.env`. Aplikacja jest przeznaczona do pracy lokalnej z jednym profilem. API nie wymaga logowania. Nie wystawiaj go publicznie.
+Skopiuj [backend/.env.example](backend/.env.example) do `backend/.env`. Aplikacja jest przeznaczona do pracy lokalnej z jednym profilem. Backend nasłuchuje na `127.0.0.1`. W przeglądarce korzystaj ze względnych adresów `/api` przez proxy Vite. Serwer odrzuca żądania z nagłówkiem `Origin` wskazującym inny adres lub port. API nie wymaga logowania, więc nie wystawiaj go publicznie.
 
 | Zmienna | Znaczenie |
 | --- | --- |

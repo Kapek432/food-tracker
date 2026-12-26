@@ -1,6 +1,5 @@
 import activitiesRouter from "./routes/activities.js";
 import express from "express";
-import cors from "cors";
 import productsRouter from "./routes/products.js";
 import tagsRouter from "./routes/tags.js";
 import storesRouter from "./routes/stores.js";
@@ -21,7 +20,16 @@ import { errorHandler } from "./middleware/error.js";
 
 export function createApp() {
   const app = express();
-  app.use(cors());
+  // The Vite proxy preserves Host so browser requests stay on the same origin.
+  app.use((req, res, next) => {
+    const host = req.get("host");
+    const origin = req.get("origin");
+    if (!host || !/^(localhost|127\.0\.0\.1)(:\d{1,5})?$/i.test(host)
+      || (origin !== undefined && origin !== `http://${host}`)) {
+      return res.status(403).json({ error: "Niedozwolony host lub źródło żądania" });
+    }
+    next();
+  });
   app.use(express.json({ limit: "10mb" }));
   app.get("/api/health", (_req, res) => res.json({ status: "ok", time: new Date().toISOString() }));
   app.use("/api/products", productsRouter);
