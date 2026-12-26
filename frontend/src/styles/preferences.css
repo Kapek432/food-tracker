@@ -1,0 +1,179 @@
+html[data-palette]:not([data-palette="lime"]) {
+  --primary: var(--tone);
+  --ring: var(--tone);
+  --macro-calories: var(--tone);
+  --accent: var(--tone) / 0.12;
+  --accent-foreground: var(--tone);
+  --background: 220 9% 96%;
+}
+html.dark[data-palette]:not([data-palette="lime"]) {
+  --background: 220 9% 7%;
+  --primary-foreground: 220 12% 9%;
+}
+html[data-palette]:not([data-palette="lime"]) .balance {
+  --start: hsl(var(--tone));
+  --end: color-mix(in srgb, hsl(var(--tone)), hsl(var(--macro-protein)) 40%);
+}
+html[data-palette] .app-side nav {
+  margin-top: 0;
+}
+html[data-palette] .nav-section {
+  margin-block: 14px 5px;
+}
+html[data-palette] .app-side .nav-item {
+  min-height: 40px;
+}
+.settings > div > div {
+  @apply space-y-3 p-4 text-sm sm:p-5;
+}
+.settings h2 {
+  @apply flex items-center gap-2 text-lg font-bold;
+}
+.settings h2 svg {
+  @apply size-5 text-primary;
+}
+.settings p {
+  @apply text-sm text-muted-foreground;
+}
+.settings label {
+  @apply flex min-h-9 flex-wrap items-center gap-2 font-medium;
+}
+input[type="checkbox"] {
+  accent-color: hsl(var(--primary));
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+}
+html:not(.flat)
+  :is(.settings > div > div, .daily-widget:not(.water-widget), .diary-timeline > div, .planner-assistant) {
+  background-image: linear-gradient(125deg, hsl(var(--primary) / 0.06), transparent 65%);
+}
+html.flat .ambient .food-card {
+  background-image: none;
+}
+html.flat .ambient::before {
+  display: none;
+}
+html.flat .gauge {
+  --start: hsl(var(--primary));
+  --end: hsl(var(--primary));
+}
+.tabular-nums,
+.daily-value,
+.nutrients,
+.day-meal {
+  font-variant-numeric: tabular-nums;
+}
+.diary-timeline .tabular-nums.text-xs {
+  font-size: 13px;
+  font-weight: 550;
+  line-height: 1.55;
+}
+.diary-timeline .tabular-nums.text-sm {
+  font-size: 15px;
+  font-weight: 700;
+}
+.day-meal .meal-numbers {
+  font-size: clamp(12px, 1vw, 15px);
+}
+.compact .ambient {
+  padding-top: 14px;
+}
+.compact .food-card,
+.compact main .bg-card.rounded-\[1\.35rem\] {
+  border-radius: 14px;
+}
+.compact .balance,
+.compact .daily-widget,
+.compact .garden {
+  padding: 12px;
+}
+.compact :is(.daily-overview, .daily-stack, .day-meals, .nutrients) {
+  gap: 10px;
+}
+.compact .gauge {
+  max-width: 175px;
+}
+.compact .measurements {
+  padding-top: 6px;
+}
+.compact .day-meals .meal-hero,
+.compact .recipe-cover {
+  height: 84px;
+  aspect-ratio: auto;
+}
+.compact .day-meal > span:last-child {
+  padding: 10px;
+}
+.compact .diary-timeline > div > div:first-child {
+  padding: 10px;
+}
+.compact .diary-timeline button[title="Zmień zdjęcie"] {
+  width: 52px;
+  height: 44px;
+}
+.compact .meal-arrival {
+  padding-block: 6px;
+}
+.compact .ambient :is(.mb-6, .mb-5) {
+  margin-bottom: 12px;
+}
+.compact .ambient :is(.mt-5, .md\:mt-7) {
+  margin-top: 12px;
+}
+.compact .ambient :is(.gap-5, .gap-6) {
+  gap: 12px;
+}
+@media (min-width: 1000px) {
+  .compact .day-meals-many {
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  }
+}
+
+.dashboard-layout {
+  display: grid;
+  gap: 22px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.dashboard-layout > div > .food-card {
+  margin-top: 0;
+}
+.dashboard-layout .single-widget {
+  grid-template-columns: 1fr;
+  grid-template-rows: 1fr;
+}
+.dashboard-layout > div > .daily-widget {
+  max-width: 620px;
+}
+.dashboard-layout .daily-widget {
+  justify-content: center;
+  gap: 12px;
+}
+.compact .dashboard-layout {
+  gap: 12px;
+}
+@media (max-width: 639px) {
+  .dashboard-layout {
+    gap: 16px;
+  }
+}
+@media (max-width: 420px) {
+  .settings > div > div {
+    padding: 12px;
+  }
+  .settings .grid-cols-2 button {
+    position: relative;
+  }
+  .settings .grid-cols-2 button svg {
+    position: absolute;
+    top: 3px;
+    right: 3px;
+    width: 12px;
+  }
+}
+@media (pointer: coarse) {
+  .meal-arrival :is(button, input),
+  .settings button {
+    min-height: 44px;
+  }
+}

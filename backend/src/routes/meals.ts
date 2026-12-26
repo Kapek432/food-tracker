@@ -35,11 +35,18 @@ function serializeMeal(meal: any) {
     }
   }
   const portions = meal.prepPortions || 1;
+  const weightG = meal.preparedWeightG ?? items.reduce((sum, item) => sum + item.grams, 0);
   return {
     id: meal.id,
     name: meal.name,
     isFavorite: meal.isFavorite,
+    toCook: meal.toCook,
+    instructions: meal.instructions,
+    rating: meal.rating,
+    prepTimeMin: meal.prepTimeMin,
     prepPortions: meal.prepPortions,
+    preparedWeightG: meal.preparedWeightG,
+    weightG,
     createdAt: meal.createdAt,
     updatedAt: meal.updatedAt,
     items: items.map((it) => ({
@@ -56,6 +63,7 @@ function serializeMeal(meal: any) {
       macros: roundMacros(scaleMacros(totalMacros, 1 / portions)),
       cost: costKnown ? Math.round((totalCost / portions) * 100) / 100 : null,
     },
+    per100g: weightG > 0 ? roundMacros(scaleMacros(totalMacros, 100 / weightG)) : null,
   };
 }
 
@@ -73,16 +81,26 @@ router.get(
   "/",
   asyncHandler(async (req, res) => {
     const favorite = req.query.favorite === "true";
+    const toCook = req.query.toCook === "true";
     const search = (req.query.search as string | undefined)?.trim();
-    const meals = await prisma.meal.findMany({
-      where: {
-        ...(favorite ? { isFavorite: true } : {}),
-        ...(search ? { name: { contains: search } } : {}),
-      },
-      include: mealInclude,
-      orderBy: [{ isFavorite: "desc" }, { name: "asc" }],
-    });
-    res.json(meals.map(serializeMeal));
+    const page = Math.max(1, Number(req.query.page ?? 1) || 1);
+    const pageSize = Math.min(100, Math.max(1, Number(req.query.pageSize ?? 24) || 24));
+    const where = {
+      ...(favorite ? { isFavorite: true } : {}),
+      ...(toCook ? { toCook: true } : {}),
+      ...(search ? { name: { contains: search } } : {}),
+    };
+    const [meals, total] = await prisma.$transaction([
+      prisma.meal.findMany({
+        where,
+        include: mealInclude,
+        orderBy: [{ isFavorite: "desc" }, { name: "asc" }],
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+      }),
+      prisma.meal.count({ where }),
+    ]);
+    res.json({ items: meals.map(serializeMeal), page, pageSize, total });
   }),
 );
 
@@ -107,7 +125,12 @@ router.post(
       data: {
         name: data.name,
         isFavorite: data.isFavorite ?? false,
+        toCook: data.toCook,
+        instructions: data.instructions,
+        rating: data.rating ?? null,
+        prepTimeMin: data.prepTimeMin ?? null,
         prepPortions: data.prepPortions ?? 1,
+        preparedWeightG: data.preparedWeightG,
         items: { create: data.items.map((it) => ({ productId: it.productId, grams: it.grams })) },
       },
       include: mealInclude,
@@ -130,7 +153,12 @@ router.put(
         data: {
           ...(data.name !== undefined ? { name: data.name } : {}),
           ...(data.isFavorite !== undefined ? { isFavorite: data.isFavorite } : {}),
+          toCook: data.toCook,
+          instructions: data.instructions,
+          ...(data.rating !== undefined ? { rating: data.rating } : {}),
+          ...(data.prepTimeMin !== undefined ? { prepTimeMin: data.prepTimeMin } : {}),
           ...(data.prepPortions !== undefined ? { prepPortions: data.prepPortions } : {}),
+          preparedWeightG: data.preparedWeightG,
           ...(data.items
             ? { items: { create: data.items.map((it) => ({ productId: it.productId, grams: it.grams })) } }
             : {}),

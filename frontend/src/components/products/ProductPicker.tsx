@@ -31,7 +31,11 @@ export function ProductPicker({
     return () => clearTimeout(t);
   }, [search]);
 
-  const productsQ = useQuery({ queryKey: ["products"], queryFn: () => productsApi.list() });
+  const productsQ = useQuery({
+    queryKey: ["products", "picker", debounced],
+    queryFn: () => productsApi.list({ search: debounced || undefined, page: 1, pageSize: 50 }),
+    placeholderData: (previous) => previous,
+  });
 
   const offQ = useQuery({
     queryKey: ["openfoodfacts", debounced],
@@ -59,12 +63,9 @@ export function ProductPicker({
   });
 
   const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return (productsQ.data ?? [])
+    return (productsQ.data?.items ?? [])
       .filter((p) => !excludeIds?.includes(p.id))
-      .filter((p) => (q ? p.name.toLowerCase().includes(q) : true))
-      .slice(0, 50);
-  }, [productsQ.data, search, excludeIds]);
+  }, [productsQ.data, excludeIds]);
 
   const offResults = offQ.data?.results ?? [];
   const showOff = openFoodFacts && debounced.length >= 2;
@@ -84,7 +85,9 @@ export function ProductPicker({
 
       <div className="max-h-64 overflow-y-auto rounded-md border border-border divide-y divide-border">
         <div className="px-2 py-1.5 text-[10px] uppercase tracking-wide text-muted-foreground bg-muted/40">Moja baza</div>
-        {filtered.length === 0 ? (
+        {productsQ.isFetching && filtered.length === 0 ? (
+          <div className="p-3 text-center text-sm text-muted-foreground"><Loader2 className="mr-2 inline h-4 w-4 animate-spin" />Ładowanie…</div>
+        ) : filtered.length === 0 ? (
           <div className="p-3 text-sm text-muted-foreground text-center">Brak wyników.</div>
         ) : (
           filtered.map((p) => (
@@ -92,7 +95,7 @@ export function ProductPicker({
               key={p.id}
               type="button"
               onClick={() => onPick(p)}
-              className="w-full text-left px-3 py-2 hover:bg-accent transition-colors flex items-center justify-between gap-3"
+              className="flex min-h-11 w-full items-center justify-between gap-3 px-3 py-2 text-left transition-colors hover:bg-accent"
             >
               <span className="font-medium text-sm truncate">{p.name}</span>
               <span className="text-xs text-muted-foreground shrink-0 tabular-nums">

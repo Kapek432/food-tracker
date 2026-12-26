@@ -52,6 +52,12 @@ export interface Product {
   proteinPer100g: number;
   fatPer100g: number;
   carbsPer100g: number;
+  fiberPer100g: number | null;
+  sugarsPer100g: number | null;
+  saturatedFatPer100g: number | null;
+  saltPer100g: number | null;
+  allergens: string | null;
+  barcode: string | null;
   isFavorite: boolean;
   tags: Tag[];
   portions: Portion[];
@@ -78,19 +84,27 @@ export interface Meal {
   id: number;
   name: string;
   isFavorite: boolean;
+  toCook: boolean;
+  instructions: string | null;
+  rating: number | null;
+  prepTimeMin: number | null;
   prepPortions: number;
+  preparedWeightG: number | null;
+  weightG: number;
   items: MealItem[];
   totals: { macros: Macros; cost: number | null };
   perPortion: { macros: Macros; cost: number | null };
+  per100g: Macros | null;
 }
 
 export interface DiaryEntry {
+  stockUsed?: boolean;
   id: number;
   date: string;
   mealLabel: string | null;
   mealId: number | null;
   portions: number;
-  meal: { id: number; name: string; prepPortions: number } | null;
+  meal: { id: number; name: string; prepPortions: number; ingredientNames?: string[] } | null;
   /** Składniki przeskalowane do tego wpisu (łączone duplikaty productId). */
   ingredientLines: { productId: number; grams: number }[];
   items: {
@@ -131,6 +145,8 @@ export interface Profile {
   budgetDaily: number | null;
   budgetWeekly: number | null;
   budgetMonthly: number | null;
+  targetWeightKg: number | null;
+  targetWeeklyChangeKg: number | null;
   bmr: number | null;
   tdee: number | null;
 }
@@ -155,7 +171,7 @@ export interface StatsTotals {
 }
 
 export interface StatsSummary {
-  range: "week" | "month";
+  range: "week" | "month" | "custom";
   from: string;
   to: string;
   days: StatsDay[];
@@ -228,11 +244,91 @@ export interface BudgetStatus {
 }
 
 export interface ShoppingItem {
-  product: { id: number; name: string };
+  product: { id: number; name: string; portions?: Portion[] };
   totalGrams: number;
+  pantryGrams: number;
+  toBuyGrams: number;
+  suggestedPackage: { name: string; grams: number; count: number } | null;
   bestStore: { id: number; name: string } | null;
   pricePerGram: number | null;
   estCost: number | null;
+}
+
+export interface Paginated<T> {
+  items: T[];
+  page: number;
+  pageSize: number;
+  total: number;
+}
+
+export type ShoppingListStatus = "DRAFT" | "SHOPPING" | "DONE";
+export type ShoppingUnit = "GRAM" | "PIECE" | "PACKAGE";
+
+export interface SavedShoppingItem {
+  id: number;
+  shoppingListId: number;
+  productId: number | null;
+  product: (Product & { pantryStock?: PantryStock | null }) | null;
+  manualName: string | null;
+  requiredGrams: number | null;
+  quantity: number;
+  unit: ShoppingUnit;
+  packageGrams: number | null;
+  storeId: number | null;
+  store: Store | null;
+  estimatedCost: number | null;
+  source: "PLAN" | "MANUAL";
+  checked: boolean;
+}
+
+export interface SavedShoppingList {
+  id: number;
+  name: string | null;
+  fromDate: string;
+  toDate: string;
+  status: ShoppingListStatus;
+  createdAt: string;
+  updatedAt: string;
+  items: SavedShoppingItem[];
+}
+
+export interface PantryStock {
+  expiresOn: string | null;
+  minimumG: number;
+  id: number;
+  productId: number;
+  quantityG: number;
+  updatedAt: string;
+  product: Product;
+}
+
+export interface BodyMeasurement {
+  id: number;
+  profileId: number;
+  date: string;
+  weightKg: number | null;
+  waistCm: number | null;
+  chestCm: number | null;
+  hipsCm: number | null;
+  thighCm: number | null;
+  armCm: number | null;
+}
+
+export interface MeasurementTrend {
+  days: number;
+  items: BodyMeasurement[];
+  firstWeightKg: number | null;
+  latestWeightKg: number | null;
+  changeKg: number | null;
+  average7Kg: number | null;
+  average30Kg: number | null;
+  targetWeightKg: number | null;
+}
+
+export interface NutrientSummary {
+  from: string;
+  to: string;
+  totals: Record<"fiber" | "sugars" | "saturatedFat" | "salt", { value: number; complete: boolean }>;
 }
 
 export interface ShoppingList {
@@ -246,10 +342,20 @@ export interface ShoppingList {
 // ----- Endpoints -----
 
 export const productsApi = {
-  list: (params?: { search?: string; tagId?: number; favorite?: boolean }) =>
-    api.get<Product[]>("/products", { params }).then((r) => r.data),
+  list: (params?: { search?: string; tagId?: number; favorite?: boolean; page?: number; pageSize?: number }) =>
+    api.get<Paginated<Product>>("/products", { params }).then((r) => r.data),
+  all: async (params?: { search?: string; tagId?: number; favorite?: boolean }) => {
+    const first = await api.get<Paginated<Product>>("/products", { params: { ...params, page: 1, pageSize: 100 } }).then((r) => r.data);
+    const items = [...first.items];
+    for (let page = 2; items.length < first.total; page += 1) {
+      const next = await api.get<Paginated<Product>>("/products", { params: { ...params, page, pageSize: 100 } }).then((r) => r.data);
+      items.push(...next.items);
+      if (!next.items.length) break;
+    }
+    return items;
+  },
   get: (id: number) => api.get<Product>(`/products/${id}`).then((r) => r.data),
-  create: (data: Partial<Product> & { tagIds?: number[] }) =>
+  create: (data: Partial<Product> & { tagIds?: number[]; initialPrice?: { storeName: string; price: number; weightG: number } }) =>
     api.post<Product>("/products", data).then((r) => r.data),
   update: (id: number, data: Partial<Product> & { tagIds?: number[] }) =>
     api.put<Product>(`/products/${id}`, data).then((r) => r.data),
@@ -264,6 +370,7 @@ export const productsApi = {
   removePrice: (id: number, priceId: number) =>
     api.delete(`/products/${id}/prices/${priceId}`).then((r) => r.data),
   prices: (id: number) => api.get<ProductPrice[]>(`/products/${id}/prices`).then((r) => r.data),
+  byBarcode: (barcode: string) => api.get<Product>(`/products/barcode/${barcode}`).then((r) => r.data),
 };
 
 /** Wynik wyszukiwania po nazwie (Open Food Facts → backend proxy). */
@@ -280,6 +387,7 @@ export interface OffSearchHit {
 export const openFoodFactsApi = {
   search: (q: string, limit = 15) =>
     api.get<{ results: OffSearchHit[] }>("/openfoodfacts/search", { params: { q, limit } }).then((r) => r.data),
+  barcode: (barcode: string) => api.get<OffSearchHit & Partial<Product>>(`/openfoodfacts/barcode/${barcode}`).then((r) => r.data),
 };
 
 export const tagsApi = {
@@ -295,13 +403,28 @@ export const storesApi = {
 export interface MealInput {
   name: string;
   isFavorite?: boolean;
+  toCook?: boolean;
+  instructions?: string | null;
+  rating?: number | null;
+  prepTimeMin?: number | null;
   prepPortions?: number;
+  preparedWeightG?: number | null;
   items: { productId: number; grams: number }[];
 }
 
 export const mealsApi = {
-  list: (params?: { search?: string; favorite?: boolean }) =>
-    api.get<Meal[]>("/meals", { params }).then((r) => r.data),
+  list: (params?: { search?: string; favorite?: boolean; toCook?: boolean; page?: number; pageSize?: number }) =>
+    api.get<Paginated<Meal>>("/meals", { params }).then((r) => r.data),
+  all: async (params?: { search?: string; favorite?: boolean }) => {
+    const first = await api.get<Paginated<Meal>>("/meals", { params: { ...params, page: 1, pageSize: 100 } }).then((r) => r.data);
+    const items = [...first.items];
+    for (let page = 2; items.length < first.total; page += 1) {
+      const next = await api.get<Paginated<Meal>>("/meals", { params: { ...params, page, pageSize: 100 } }).then((r) => r.data);
+      items.push(...next.items);
+      if (!next.items.length) break;
+    }
+    return items;
+  },
   get: (id: number) => api.get<Meal>(`/meals/${id}`).then((r) => r.data),
   create: (data: MealInput) => api.post<Meal>("/meals", data).then((r) => r.data),
   update: (id: number, data: Partial<MealInput>) =>
@@ -311,8 +434,14 @@ export const mealsApi = {
 };
 
 export const diaryApi = {
+  preferences:()=>api.get<Record<string,string>>("/diary/preferences").then(r=>r.data),
+  recent: () => api.get<DiaryEntry[]>("/diary/recent").then(r=>r.data),
+  stock: (id:number,use:boolean)=>api.put<DiaryEntry>("/diary/"+id+"/stock",{use}).then(r=>r.data),
+  undoAdd:(ids:number[])=>api.post("/diary/undo-add",ids),
+  plan: (entries:{date:string;mealLabel:string;mealId:number;portions:number}[])=>api.post<{ids:number[]}>("/diary/plan",entries).then(r=>r.data),
   get: (date: string) => api.get<DiaryDay>("/diary", { params: { date } }).then((r) => r.data),
-  add: (data: { date: string; mealLabel?: string | null; mealId?: number | null; portions?: number; items?: { productId: number; grams: number }[] }) =>
+  week: (start: string) => api.get<{ start: string; end: string; days: DiaryDay[] }>("/diary/week", { params: { start } }).then((r) => r.data),
+  add: (data: { useStock?:boolean; date: string; mealLabel?: string | null; mealId?: number | null; portions?: number; items?: { productId: number; grams: number }[] }) =>
     api.post<DiaryEntry>("/diary", data).then((r) => r.data),
   update: (
     id: number,
@@ -324,8 +453,14 @@ export const diaryApi = {
       items?: { productId: number; grams: number }[];
     },
   ) => api.patch<DiaryEntry>(`/diary/${id}`, data).then((r) => r.data),
-  remove: (id: number) => api.delete(`/diary/${id}`).then((r) => r.data),
-  copy: (data: { fromDate: string; toDate: string; mealLabels?: string[] }) =>
+  remove: (id: number) => api.delete<DiaryEntry>(`/diary/${id}`).then((r) => r.data),
+  copy: (data: {
+    fromDate: string;
+    toDate: string;
+    mealLabels?: string[];
+    entryIds?: number[];
+    targetMealLabel?: string;
+  }) =>
     api
       .post<{ copied: number; entries: DiaryEntry[] }>("/diary/copy", data)
       .then((r) => r.data),
@@ -344,13 +479,24 @@ export const profileApi = {
     api.put<Profile>("/profile", data).then((r) => r.data),
 };
 
+export interface InsightDay extends StatsDay {
+  slots: Record<string,number>;
+  products:number[];
+  meals:string[];
+  weight:number|null;
+  minutes:number;
+}
 export const statsApi = {
+  insights:()=>api.get<{days:InsightDay[];recipes:number;activeDays:number;uniqueMeals:number}>("/stats/insights").then(r=>r.data),
+  activity: () => api.get<{ from: string; to: string; counts: Record<string, number> }>("/stats/activity").then(r => r.data),
   macros: (from: string, to: string) =>
     api
       .get<{ from: string; to: string; days: StatsDay[] }>("/stats/macros", { params: { from, to } })
       .then((r) => r.data),
   summary: (range: "week" | "month", date?: string) =>
     api.get<StatsSummary>("/stats/summary", { params: { range, date } }).then((r) => r.data),
+  summaryBetween: (from: string, to: string) =>
+    api.get<StatsSummary>("/stats/summary", { params: { range: "custom", from, to } }).then((r) => r.data),
   compare: (range: "week" | "month", date?: string) =>
     api.get<StatsCompare>("/stats/compare", { params: { range, date } }).then((r) => r.data),
   topProducts: (range: "week" | "month", date?: string, limit = 10) =>
@@ -365,6 +511,7 @@ export const statsApi = {
     api
       .get<{ metric: string; items: RankingItem[] }>("/stats/rankings", { params: { metric, limit } })
       .then((r) => r.data),
+  nutrients: (from: string, to: string) => api.get<NutrientSummary>("/stats/nutrients", { params: { from, to } }).then((r) => r.data),
 };
 
 export const budgetApi = {
@@ -375,6 +522,51 @@ export const budgetApi = {
 export const shoppingApi = {
   get: (from: string, to: string) =>
     api.get<ShoppingList>("/shopping-list", { params: { from, to } }).then((r) => r.data),
+  lists: () => api.get<SavedShoppingList[]>("/shopping-list/lists").then((r) => r.data),
+  createList: (data: { from: string; to: string; name?: string | null }) =>
+    api.post<SavedShoppingList>("/shopping-list/lists", data).then((r) => r.data),
+  getList: (id: number) => api.get<SavedShoppingList>(`/shopping-list/lists/${id}`).then((r) => r.data),
+  updateList: (id: number, data: { name?: string | null; status?: ShoppingListStatus }) =>
+    api.patch<SavedShoppingList>(`/shopping-list/lists/${id}`, data).then((r) => r.data),
+  removeList: (id: number) => api.delete(`/shopping-list/lists/${id}`).then((r) => r.data),
+  regenerate: (id: number) => api.post<SavedShoppingList>(`/shopping-list/lists/${id}/regenerate`).then((r) => r.data),
+  addItem: (id: number, data: { productId?: number | null; manualName?: string | null; quantity: number; unit: ShoppingUnit; packageGrams?: number | null; storeId?: number | null }) =>
+    api.post<SavedShoppingItem>(`/shopping-list/lists/${id}/items`, data).then((r) => r.data),
+  updateItem: (id: number, data: Partial<Pick<SavedShoppingItem, "quantity" | "unit" | "packageGrams" | "storeId" | "checked" | "manualName">>) =>
+    api.patch<SavedShoppingItem>(`/shopping-list/items/${id}`, data).then((r) => r.data),
+  removeItem: (id: number) => api.delete(`/shopping-list/items/${id}`).then((r) => r.data),
+  clearChecked: (id: number) => api.delete<{ removed: number }>(`/shopping-list/lists/${id}/checked`).then((r) => r.data),
+};
+
+export const pantryApi = {
+  list: () => api.get<PantryStock[]>("/pantry").then((r) => r.data),
+  waste:()=>api.get<{id:number;name:string;grams:number;cost:number|null;createdAt:string}[]>("/pantry/waste").then(r=>r.data),
+  discard:(productId:number,grams:number)=>api.post("/pantry/waste",{productId,grams}),
+  set: (productId: number, quantityG: number, extra?:{expiresOn?:string|null; minimumG?:number}) => api.put<PantryStock>(`/pantry/${productId}`, { quantityG,...extra }).then((r) => r.data),
+  remove: (productId: number) => api.delete(`/pantry/${productId}`).then((r) => r.data),
+  completeShopping: (shoppingListId: number, checkedOnly = true) =>
+    api.post<{ addedProducts: number; addedGrams: number }>("/pantry/complete-shopping", { shoppingListId, checkedOnly }).then((r) => r.data),
+};
+
+export const measurementsApi = {
+  list: (params?: { from?: string; to?: string }) => api.get<BodyMeasurement[]>("/measurements", { params }).then((r) => r.data),
+  trend: (days = 90) => api.get<MeasurementTrend>("/measurements/trend", { params: { days } }).then((r) => r.data),
+  create: (data: { date: string; weightKg?: number | null; waistCm?: number | null; chestCm?: number | null; hipsCm?: number | null; thighCm?: number | null; armCm?: number | null }) =>
+    api.post<BodyMeasurement>("/measurements", data).then((r) => r.data),
+  update: (id: number, data: Partial<Omit<BodyMeasurement, "id" | "profileId">>) => api.patch<BodyMeasurement>(`/measurements/${id}`, data).then((r) => r.data),
+  remove: (id: number) => api.delete(`/measurements/${id}`).then((r) => r.data),
+};
+
+export interface BackupPreview {
+  schemaVersion: number;
+  exportedAt: string;
+  counts: Record<string, number>;
+}
+
+export const backupApi = {
+  exportUrl: () => "/api/backup/export",
+  preview: (backup: unknown) => api.post<BackupPreview>("/backup/import/preview", backup).then((r) => r.data),
+  import: (backup: unknown) => api.post("/backup/import", { backup, confirm: true }).then((r) => r.data),
 };
 
 export interface RecognizedItem {
@@ -441,11 +633,29 @@ export interface SuggestMealFeedbackRequest {
   suggestion?: Record<string, unknown>;
 }
 
+export interface SuggestProductResponse {
+  product: {
+    name: string;
+    confidence: number | null;
+    suggestedPrice: { price: number | null; weightG: number | null; storeName: string | null };
+    suggestedMacros: {
+      caloriesPer100g: number | null;
+      proteinPer100g: number | null;
+      fatPer100g: number | null;
+      carbsPer100g: number | null;
+    };
+    notes: string;
+  };
+  match: { productId: number; productName: string; score: number } | null;
+}
+
 export const aiApi = {
   recognize: (image: string, mimeType?: string) =>
     api
       .post<RecognizeResponse>("/ai/recognize", { image, mimeType }, { timeout: 60000 })
       .then((r) => r.data),
+  suggestProduct: (body: { image?: string; mimeType?: string; description?: string }) =>
+    api.post<SuggestProductResponse>("/ai/suggest-product", body, { timeout: 60000 }).then((r) => r.data),
   suggestMeal: (body: SuggestMealRequest) =>
     api.post<SuggestMealResponse>("/ai/suggest-meal", body, { timeout: 60000 }).then((r) => r.data),
   suggestMealFeedback: (body: SuggestMealFeedbackRequest) =>
@@ -456,4 +666,26 @@ export const exportApi = {
   diaryCsvUrl: (from: string, to: string) =>
     `/api/export/diary.csv?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`,
   mealsCsvUrl: () => `/api/export/meals.csv`,
+};
+
+export interface ActivityInput {
+  date: string;
+  type: "GYM" | "RUN";
+  durationSeconds: number;
+  gymSplit?: "UPPER" | "LOWER" | null;
+  distanceKm?: number | null;
+}
+
+export interface ActivityLog extends Omit<ActivityInput, "date"> {
+  id: number;
+  date: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export const activitiesApi = {
+  list: (date: string) => api.get<ActivityLog[]>("/activities", { params: { date } }).then((r) => r.data),
+  create: (data: ActivityInput) => api.post<ActivityLog>("/activities", data).then((r) => r.data),
+  update: (id: number, data: ActivityInput) => api.put<ActivityLog>(`/activities/${id}`, data).then((r) => r.data),
+  remove: (id: number) => api.delete(`/activities/${id}`),
 };

@@ -68,6 +68,8 @@ router.put(
         ...(data.budgetDaily !== undefined ? { budgetDaily: data.budgetDaily } : {}),
         ...(data.budgetWeekly !== undefined ? { budgetWeekly: data.budgetWeekly } : {}),
         ...(data.budgetMonthly !== undefined ? { budgetMonthly: data.budgetMonthly } : {}),
+        ...(data.targetWeightKg !== undefined ? { targetWeightKg: data.targetWeightKg } : {}),
+        ...(data.targetWeeklyChangeKg !== undefined ? { targetWeeklyChangeKg: data.targetWeeklyChangeKg } : {}),
       },
     });
     res.json(withCalc(updated));

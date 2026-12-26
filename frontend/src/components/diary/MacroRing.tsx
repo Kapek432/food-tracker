@@ -1,3 +1,4 @@
+import { Counter } from "@/components/ui/Counter";
 import { cn } from "@/lib/utils";
 import { formatNumber } from "@/lib/utils";
 
@@ -8,9 +9,10 @@ interface MacroRingProps {
   unit?: string;
   colorVar: string;
   size?: number;
+  showRemaining?: boolean;
 }
 
-export function MacroRing({ value, goal, label, unit = "g", colorVar, size = 120 }: MacroRingProps) {
+export function MacroRing({ value, goal, label, unit = "g", colorVar, size = 120, showRemaining = false }: MacroRingProps) {
   const stroke = 10;
   const radius = (size - stroke) / 2;
   const circ = 2 * Math.PI * radius;
@@ -53,6 +55,13 @@ export function MacroRing({ value, goal, label, unit = "g", colorVar, size = 120
         </div>
       </div>
       <div className="text-sm font-medium">{label}</div>
+      {showRemaining && goal != null && (
+        <div className={cn("-mt-1 text-[10px] tabular-nums text-muted-foreground", value > goal && "text-destructive")}>
+          {value <= goal
+            ? `pozostało ${formatNumber(goal - value, 0)}${unit}`
+            : `przekroczono o ${formatNumber(value - goal, 0)}${unit}`}
+        </div>
+      )}
     </div>
   );
 }
@@ -73,7 +82,7 @@ export function MacroBar({ label, value, goal, colorVar, unit = "g" }: MacroBarP
       <div className="flex items-center justify-between text-xs">
         <span className="font-medium">{label}</span>
         <span className={cn("tabular-nums text-muted-foreground", over && "text-destructive")}>
-          {formatNumber(value, 0)}
+          <Counter value={value} />
           {unit} / {goal ? `${formatNumber(goal, 0)}${unit}` : "—"}
         </span>
       </div>

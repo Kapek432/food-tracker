@@ -17,3 +17,14 @@ backend/prisma/dev.db-journal
 backend/prisma/*.bak
 *.sqlite
 *.sqlite-journal
+
+# Local configuration, databases and test artifacts
+.env.*
+!.env.example
+*.db
+*.db-*
+*.sqlite-*
+test-results/
+playwright-report/
+blob-report/
+coverage/

@@ -1,127 +1,154 @@
-import { NavLink, Outlet } from "react-router-dom";
+import { palettes, usePreferences } from "@/lib/preferences";
+import { GlobalSearch } from "./GlobalSearch";
+import { Fragment, useEffect, useLayoutEffect, useState } from "react";
+import { Link, NavLink, Outlet, useMatch, useSearchParams } from "react-router-dom";
 import {
-  LayoutDashboard,
-  Apple,
-  UtensilsCrossed,
-  CalendarDays,
-  CalendarRange,
-  ShoppingCart,
-  BarChart3,
-  FileDown,
-  Target,
-  UserCircle2,
-  Moon,
-  Sun,
+  LayoutDashboard, Apple, Utensils, BookOpen, CalendarDays, ShoppingBasket, ChartNoAxesCombined,
+  FileText, Target, UserCircle2, Moon, Sun, MoreHorizontal, PanelLeftClose, PanelLeftOpen,
+  Settings, Search, Plus, PackageOpen, TrendingUp,
 } from "lucide-react";
-import { useEffect, useState } from "react";
-import { cn } from "@/lib/utils";
+import { cn, todayISO } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 
 const NAV = [
-  { to: "/", label: "Dashboard", icon: LayoutDashboard, end: true },
+  { to: "/", label: "Dzisiaj", icon: LayoutDashboard, group: "Na co dzień" },
+  { to: "/diary", label: "Dziennik", icon: BookOpen },
+  { to: "/planner", label: "Planer", icon: CalendarDays },
+  { to: "/meals", label: "Posiłki", icon: Utensils, group: "Kuchnia" },
   { to: "/products", label: "Produkty", icon: Apple },
-  { to: "/meals", label: "Posiłki", icon: UtensilsCrossed },
-  { to: "/diary", label: "Dziennik", icon: CalendarDays },
-  { to: "/planner", label: "Planer", icon: CalendarRange },
-  { to: "/shopping-list", label: "Lista zakupów", icon: ShoppingCart },
-  { to: "/stats", label: "Statystyki", icon: BarChart3 },
-  { to: "/reports", label: "Raporty", icon: FileDown },
+  { to: "/pantry", label: "Spiżarnia", icon: PackageOpen },
+  { to: "/shopping-list", label: "Lista zakupów", icon: ShoppingBasket },
+  { to: "/stats", label: "Statystyki", icon: ChartNoAxesCombined, group: "Analiza" },
+  { to: "/progress", label: "Postępy", icon: TrendingUp },
+  { to: "/reports", label: "Raporty", icon: FileText },
+  { to: "/settings", label: "Ustawienia", icon: Settings, group: "Aplikacja" },
   { to: "/goals", label: "Cele", icon: Target },
-  { to: "/profile", label: "Profil", icon: UserCircle2 },
 ];
+const profile = { to: "/profile", label: "Profil", icon: UserCircle2 };
 
-function useTheme() {
-  const [theme, setTheme] = useState<"light" | "dark">(() => {
-    if (typeof window === "undefined") return "dark";
-    return (localStorage.getItem("theme") as "light" | "dark") ?? "dark";
+function useSetting(key: string, initial: string) {
+  const [value, setValue] = useState(() => {
+    try { return localStorage.getItem(key) ?? initial; } catch { return initial; }
   });
   useEffect(() => {
-    const root = document.documentElement;
-    if (theme === "dark") root.classList.add("dark");
-    else root.classList.remove("dark");
-    localStorage.setItem("theme", theme);
-  }, [theme]);
-  return { theme, toggle: () => setTheme((t) => (t === "dark" ? "light" : "dark")) };
+    try { localStorage.setItem(key, value); } catch { /* Optional persistence. */ }
+  }, [key, value]);
+  return [value, setValue] as const;
 }
 
 export function AppShell() {
-  const { theme, toggle } = useTheme();
+  const [theme, setTheme] = useSetting("theme", "dark");
+  const [collapsed, setCollapsed] = useSetting("sidebarCollapsed", "false");
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const { prefs } = usePreferences();
+  useLayoutEffect(() => {
+    const shortcut = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setMoreOpen(false);
+        setSearchOpen(true);
+      }
+    };
+    window.addEventListener("keydown", shortcut);
+    return () => window.removeEventListener("keydown", shortcut);
+  }, []);
+  const diary = useMatch("/diary");
+  const planner = useMatch("/planner");
+  const [params] = useSearchParams();
+  const date = (diary || planner) && params.get("date") || todayISO();
+  const small = collapsed === "true";
+  const dark = theme === "dark";
+  useLayoutEffect(() => { document.documentElement.classList.toggle("dark", dark); }, [dark]);
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    root.dataset.palette = prefs.palette;
+    root.classList.toggle("compact", prefs.compact);
+    root.classList.toggle("flat", !prefs.gradients);
+    root.style.setProperty("--tone", palettes[prefs.palette][dark ? 2 : 1]);
+  }, [dark, prefs.palette, prefs.compact, prefs.gradients]);
+  const themeToggle = (
+    <Button size="icon" variant="outline" aria-label={dark ? "Tryb jasny" : "Tryb ciemny"}
+      className="size-11 shrink-0 rounded-2xl bg-card" onClick={() => setTheme(dark ? "light" : "dark")}>
+      {dark ? <Sun size={18} /> : <Moon size={18} />}
+    </Button>
+  );
+
   return (
-    <div className="min-h-screen flex">
-      <aside className="hidden md:flex flex-col w-64 shrink-0 border-r border-border bg-card/50 px-4 py-6 gap-1">
-        <div className="px-2 py-3 mb-2">
-          <div className="flex items-center gap-2">
-            <div className="h-9 w-9 rounded-lg bg-primary/15 grid place-items-center">
-              <Apple className="h-5 w-5 text-primary" />
-            </div>
-            <div>
-              <div className="font-semibold leading-tight">Food App</div>
-              <div className="text-xs text-muted-foreground">Posiłki & koszty</div>
-            </div>
-          </div>
-        </div>
-        <nav className="flex flex-col gap-0.5">
-          {NAV.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.end}
-              className={({ isActive }) =>
-                cn(
-                  "flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors",
-                  isActive
-                    ? "bg-primary/15 text-primary"
-                    : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
-                )
-              }
-            >
-              <item.icon className="h-4 w-4" />
-              {item.label}
-            </NavLink>
+    <div className="flex min-h-screen">
+      <aside className={cn("app-side sticky top-0 hidden h-dvh shrink-0 flex-col self-start overflow-y-auto border-r bg-secondary/50 px-3 py-4 md:flex", small && "is-small")}>
+        <Link to="/" className="mb-1 flex items-center gap-2 whitespace-nowrap px-2 py-1 text-[23px] font-extrabold tracking-tighter" aria-label="Food App">
+          <img alt="" src="/favicon.svg" className="size-9 shrink-0" /><span>Food App</span>
+        </Link>
+        <button type="button" className="nav-item mt-3 bg-muted/50" aria-label="Szukaj w aplikacji" title="Szukaj (⌘ K / Ctrl K)" onClick={()=>setSearchOpen(true)}>
+          <Search size={18}/><span>Szukaj</span><span className="ml-auto text-xs">⌘ K</span>
+        </button>
+        <nav id="desktop-navigation" aria-label="Nawigacja boczna" className="mb-6">
+          {NAV.map(item => (
+            <Fragment key={item.to}>
+              {item.group && <div className="nav-section">{item.group}</div>}
+              <NavLink to={item.to} end aria-label={item.label} title={item.label}
+                className={({ isActive }) => cn("nav-item", isActive && "selected")}>
+                <item.icon size={18} /><span>{item.label}</span>
+              </NavLink>
+            </Fragment>
           ))}
         </nav>
-        <div className="mt-auto pt-4 border-t border-border">
-          <Button variant="ghost" size="sm" onClick={toggle} className="w-full justify-start">
-            {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-            {theme === "dark" ? "Tryb jasny" : "Tryb ciemny"}
+        <div className={cn("mt-auto flex flex-wrap items-center justify-between gap-2", small && "justify-center")}>
+          <NavLink to="/profile" aria-label="Profil" title="Profil" className="nav-item">
+            <UserCircle2 size={21} /><span>Mój profil</span>
+          </NavLink>
+          <Button type="button" variant="ghost" size="icon" className="sidebar-toggle text-muted-foreground"
+            aria-label={small ? "Rozwiń pasek boczny" : "Zwiń pasek boczny"} aria-expanded={!small}
+            aria-controls="desktop-navigation" onClick={() => setCollapsed(String(!small))}>
+            {small ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}
           </Button>
         </div>
       </aside>
 
-      <div className="flex-1 flex flex-col min-w-0">
-        <header className="md:hidden flex items-center justify-between border-b border-border px-4 py-3 bg-card/50 backdrop-blur sticky top-0 z-30">
-          <div className="flex items-center gap-2">
-            <Apple className="h-5 w-5 text-primary" />
-            <span className="font-semibold">Food App</span>
-          </div>
-          <Button variant="ghost" size="icon" onClick={toggle}>
-            {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-          </Button>
-        </header>
-        <nav className="md:hidden flex overflow-x-auto gap-1 px-3 py-2 border-b border-border bg-card/30">
-          {NAV.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.end}
-              className={({ isActive }) =>
-                cn(
-                  "flex items-center gap-2 rounded-md px-3 py-1.5 text-xs font-medium whitespace-nowrap",
-                  isActive
-                    ? "bg-primary/15 text-primary"
-                    : "text-muted-foreground hover:bg-accent",
-                )
-              }
-            >
-              <item.icon className="h-3.5 w-3.5" />
-              {item.label}
+      <main onPointerMove={event => {
+        if (event.pointerType !== "mouse") return;
+        const style = event.currentTarget.style;
+        style.setProperty("--glow-x", event.clientX + "px");
+        style.setProperty("--glow-y", event.clientY + "px");
+      }} className="ambient mx-auto min-w-0 max-w-[1320px] flex-1 px-4 pb-28 pt-5 md:px-6 md:py-8 xl:px-[3.2vw] 2xl:px-12">
+        <Outlet context={themeToggle} />
+      </main>
+
+      <nav aria-label="Nawigacja mobilna" className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t bg-card/95 px-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur md:hidden">
+        {NAV.slice(0, 3).map((item, index) => (
+          <Fragment key={item.to}>
+            {index === 2 && (
+              <Link to={"/diary?date=" + date + "&action=add&slot=Śniadanie"} aria-label="Dodaj posiłek do dziennika"
+                className="grid h-12 w-[52px] place-items-center self-center justify-self-center rounded-2xl bg-primary text-primary-foreground">
+                <Plus />
+              </Link>
+            )}
+            <NavLink to={item.to} end className={({ isActive }) => cn("mobile-item", isActive && "text-primary")}>
+              <item.icon size={20} />{item.label}
             </NavLink>
-          ))}
-        </nav>
-        <main className="flex-1 p-4 md:p-8 max-w-7xl w-full mx-auto">
-          <Outlet />
-        </main>
-      </div>
+          </Fragment>
+        ))}
+        <button type="button" className="mobile-item" onClick={() => setMoreOpen(true)} aria-label="Otwórz pozostałe sekcje">
+          <MoreHorizontal size={20} />Więcej
+        </button>
+      </nav>
+      {searchOpen && <GlobalSearch close={()=>setSearchOpen(false)} links={[...NAV,profile]} />}
+      <Dialog open={moreOpen} onOpenChange={setMoreOpen}>
+        <DialogContent aria-describedby={undefined}>
+          <DialogTitle>Więcej sekcji</DialogTitle>
+          <Button variant="outline" onClick={()=>{setMoreOpen(false); setSearchOpen(true);}}><Search size={16}/> Szukaj w aplikacji</Button>
+          <div className="grid grid-cols-2 gap-1 [&_.nav-item]:px-1">
+            {[...NAV.slice(3), profile].map(item => (
+              <NavLink key={item.to} to={item.to} onClick={() => setMoreOpen(false)}
+                className={({ isActive }) => cn("nav-item", isActive && "selected")}>
+                <item.icon size={17} />{item.label}
+              </NavLink>
+            ))}
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

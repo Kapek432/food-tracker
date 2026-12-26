@@ -13,9 +13,21 @@
     "dev:backend": "npm -w backend run dev",
     "dev:frontend": "npm -w frontend run dev",
     "build": "npm -w backend run build && npm -w frontend run build",
-    "seed": "npm -w backend run seed"
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "playwright test",
+    "test:e2e:serve": "node scripts/prepare-e2e.mjs",
+    "seed": "npm -w backend run seed",
+    "test:e2e:servers": "concurrently -k -n backend,frontend -c blue,magenta \"PORT=3010 npm -w backend run start\" \"BACKEND_PORT=3010 FRONTEND_PORT=5180 npm -w frontend run dev\""
   },
   "devDependencies": {
-    "concurrently": "^9.1.0"
+    "@playwright/test": "^1.62.1",
+    "@testing-library/jest-dom": "^7.0.1",
+    "@testing-library/react": "^16.3.2",
+    "@types/supertest": "^7.2.1",
+    "concurrently": "^9.1.0",
+    "jsdom": "^29.1.1",
+    "supertest": "^7.2.2",
+    "vitest": "^4.1.11"
   }
 }

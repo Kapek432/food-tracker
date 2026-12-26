@@ -80,7 +80,7 @@ export function SuggestMealDialog({ open, onOpenChange }: SuggestMealDialogProps
 
   const productsQ = useQuery({
     queryKey: ["products"],
-    queryFn: () => productsApi.list(),
+    queryFn: () => productsApi.all(),
     enabled: open,
   });
 
@@ -662,4 +662,3 @@ function SuggestRow({
     </div>
   );
 }
-

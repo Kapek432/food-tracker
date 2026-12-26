@@ -5,6 +5,9 @@ import { RouterProvider } from "react-router-dom";
 import { router } from "./router";
 import { ToastProvider } from "@/components/ui/toast";
 import "./styles/global.css";
+import "./styles/dashboard.css";
+import "./styles/motion.css";
+import "./styles/preferences.css";
 
 const queryClient = new QueryClient({
   defaultOptions: {

@@ -43,6 +43,12 @@ interface FormState {
   proteinPer100g: string;
   fatPer100g: string;
   carbsPer100g: string;
+  fiberPer100g: string;
+  sugarsPer100g: string;
+  saturatedFatPer100g: string;
+  saltPer100g: string;
+  allergens: string;
+  barcode: string;
   tagIds: number[];
 }
 
@@ -52,6 +58,12 @@ const EMPTY: FormState = {
   proteinPer100g: "",
   fatPer100g: "",
   carbsPer100g: "",
+  fiberPer100g: "",
+  sugarsPer100g: "",
+  saturatedFatPer100g: "",
+  saltPer100g: "",
+  allergens: "",
+  barcode: "",
   tagIds: [],
 };
 
@@ -86,6 +98,12 @@ export function ProductDialog({
         proteinPer100g: String(p.proteinPer100g),
         fatPer100g: String(p.fatPer100g),
         carbsPer100g: String(p.carbsPer100g),
+        fiberPer100g: p.fiberPer100g != null ? String(p.fiberPer100g) : "",
+        sugarsPer100g: p.sugarsPer100g != null ? String(p.sugarsPer100g) : "",
+        saturatedFatPer100g: p.saturatedFatPer100g != null ? String(p.saturatedFatPer100g) : "",
+        saltPer100g: p.saltPer100g != null ? String(p.saltPer100g) : "",
+        allergens: p.allergens ?? "",
+        barcode: p.barcode ?? "",
         tagIds: p.tags.map((t) => t.id),
       });
     } else if (!productId) {
@@ -107,12 +125,19 @@ export function ProductDialog({
 
   const upsert = useMutation({
     mutationFn: async () => {
+      const optionalNumber = (value: string) => value.trim() ? Number(value) : null;
       const payload = {
         name: form.name.trim(),
         caloriesPer100g: Number(form.caloriesPer100g) || 0,
         proteinPer100g: Number(form.proteinPer100g) || 0,
         fatPer100g: Number(form.fatPer100g) || 0,
         carbsPer100g: Number(form.carbsPer100g) || 0,
+        fiberPer100g: optionalNumber(form.fiberPer100g),
+        sugarsPer100g: optionalNumber(form.sugarsPer100g),
+        saturatedFatPer100g: optionalNumber(form.saturatedFatPer100g),
+        saltPer100g: optionalNumber(form.saltPer100g),
+        allergens: form.allergens.trim() || null,
+        barcode: form.barcode.trim() || null,
         tagIds: form.tagIds,
       };
       if (productId) return productsApi.update(productId, payload);
@@ -238,6 +263,30 @@ export function ProductDialog({
                 />
               </div>
             </div>
+            <details className="rounded-md border border-border p-3" open={Boolean(form.barcode || form.fiberPer100g || form.allergens)}>
+              <summary className="cursor-pointer text-sm font-medium">Dodatkowe wartości i EAN</summary>
+              <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                {([
+                  ["fiber", "Błonnik (g)", "fiberPer100g"],
+                  ["sugars", "Cukry (g)", "sugarsPer100g"],
+                  ["sat-fat", "Tł. nasycone (g)", "saturatedFatPer100g"],
+                  ["salt", "Sól (g)", "saltPer100g"],
+                ] as const).map(([id, label, key]) => (
+                  <div key={id} className="space-y-1.5">
+                    <Label htmlFor={id}>{label}</Label>
+                    <Input id={id} type="number" step="0.01" min="0" value={form[key]} onChange={(e) => setForm({ ...form, [key]: e.target.value })} />
+                  </div>
+                ))}
+                <div className="col-span-2 space-y-1.5">
+                  <Label htmlFor="barcode">Kod EAN</Label>
+                  <Input id="barcode" inputMode="numeric" pattern="[0-9]*" value={form.barcode} onChange={(e) => setForm({ ...form, barcode: e.target.value.replace(/\D/g, "") })} placeholder="np. 5901234123457" />
+                </div>
+                <div className="col-span-2 space-y-1.5">
+                  <Label htmlFor="allergens">Alergeny</Label>
+                  <Input id="allergens" value={form.allergens} onChange={(e) => setForm({ ...form, allergens: e.target.value })} placeholder="np. mleko, gluten" />
+                </div>
+              </div>
+            </details>
             <div className="space-y-1.5">
               <Label>Tagi</Label>
               <div className="flex flex-wrap gap-1.5">

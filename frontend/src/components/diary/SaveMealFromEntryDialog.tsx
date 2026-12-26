@@ -11,9 +11,10 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
+import { PreparedWeightInput } from "@/components/meals/PreparedWeightInput";
 import { getErrorMessage, mealsApi, productsApi } from "@/lib/api";
 import { useToast } from "@/components/ui/toast";
-import { formatNumber } from "@/lib/utils";
+import { formatNumber, parseGramsInput } from "@/lib/utils";
 
 export interface SaveMealFromSlotPayload {
   ingredientLines: { productId: number; grams: number }[];
@@ -31,18 +32,20 @@ export function SaveMealFromEntryDialog({ open, onOpenChange, payload }: SaveMea
   const qc = useQueryClient();
   const { toast } = useToast();
   const [name, setName] = useState("");
+  const [preparedWeight, setPreparedWeight] = useState("");
 
   const lines = payload?.ingredientLines ?? [];
 
   const productsQ = useQuery({
     queryKey: ["products"],
-    queryFn: () => productsApi.list(),
+    queryFn: () => productsApi.all(),
     enabled: open && lines.length > 0,
   });
 
   useEffect(() => {
     if (!open || !payload) return;
     setName(payload.defaultName);
+    setPreparedWeight("");
   }, [open, payload]);
 
   const save = useMutation({
@@ -51,6 +54,7 @@ export function SaveMealFromEntryDialog({ open, onOpenChange, payload }: SaveMea
       return mealsApi.create({
         name: name.trim(),
         prepPortions: 1,
+        preparedWeightG: preparedWeight === "" ? null : parseGramsInput(preparedWeight),
         isFavorite: false,
         items: lines.map((l) => ({
           productId: l.productId,
@@ -67,6 +71,8 @@ export function SaveMealFromEntryDialog({ open, onOpenChange, payload }: SaveMea
   });
 
   const products = productsQ.data ?? [];
+  const ingredientWeightG = lines.reduce((sum, line) => sum + Math.max(0.1, line.grams), 0);
+  const preparedWeightValid = preparedWeight === "" || parseGramsInput(preparedWeight) > 0;
   const nameById = (id: number) => products.find((p) => p.id === id)?.name ?? `#${id}`;
 
   return (
@@ -93,6 +99,11 @@ export function SaveMealFromEntryDialog({ open, onOpenChange, payload }: SaveMea
                 maxLength={120}
               />
             </div>
+            <PreparedWeightInput
+              value={preparedWeight}
+              onChange={setPreparedWeight}
+              ingredientWeightG={ingredientWeightG}
+            />
             <div>
               <Label className="text-xs text-muted-foreground">Składniki ({lines.length})</Label>
               <ul className="mt-1.5 max-h-40 overflow-y-auto rounded-md border border-border divide-y divide-border text-sm">
@@ -115,7 +126,7 @@ export function SaveMealFromEntryDialog({ open, onOpenChange, payload }: SaveMea
           </Button>
           <Button
             onClick={() => save.mutate()}
-            disabled={!name.trim() || lines.length === 0 || save.isPending}
+            disabled={!name.trim() || lines.length === 0 || !preparedWeightValid || save.isPending}
           >
             {save.isPending ? "Zapisywanie…" : "Zapisz w bazie"}
           </Button>

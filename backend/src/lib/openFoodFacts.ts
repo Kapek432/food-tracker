@@ -14,6 +14,14 @@ export type OffSearchHit = {
   sourceUrl: string;
 };
 
+export type OffProductHit = OffSearchHit & {
+  fiberPer100g: number | null;
+  sugarsPer100g: number | null;
+  saturatedFatPer100g: number | null;
+  saltPer100g: number | null;
+  allergens: string | null;
+};
+
 function numFromNutriments(n: Record<string, unknown>, ...keys: string[]): number | null {
   for (const k of keys) {
     const v = n[k];
@@ -109,4 +117,44 @@ export async function searchOpenFoodFactsByName(query: string, pageSize: number)
     });
   }
   return out;
+}
+
+export async function getOpenFoodFactsByBarcode(barcode: string): Promise<OffProductHit | null> {
+  const base = (process.env.OFF_BASE_URL ?? DEFAULT_BASE).replace(/\/$/, "");
+  const ac = new AbortController();
+  const t = setTimeout(() => ac.abort(), 12_000);
+  let res: Response;
+  try {
+    res = await fetch(`${base}/api/v2/product/${encodeURIComponent(barcode)}.json`, {
+      headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
+      signal: ac.signal,
+    });
+  } finally {
+    clearTimeout(t);
+  }
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`OFF HTTP ${res.status}`);
+  const data = (await res.json()) as { status?: number; product?: Record<string, unknown> };
+  if (data.status !== 1 || !data.product) return null;
+  const p = data.product;
+  const n = (p.nutriments as Record<string, unknown> | undefined) ?? {};
+  const nullable = (...keys: string[]) => {
+    const value = numFromNutriments(n, ...keys);
+    return value == null ? null : Math.round(value * 100) / 100;
+  };
+  const allergensRaw = p.allergens_tags;
+  const allergens = Array.isArray(allergensRaw)
+    ? allergensRaw.map(String).map((x) => x.replace(/^[a-z]{2}:/, "")).join(", ") || null
+    : null;
+  return {
+    code: barcode,
+    name: pickName(p, barcode),
+    ...extractPer100g(p),
+    fiberPer100g: nullable("fiber_100g", "fiber_value"),
+    sugarsPer100g: nullable("sugars_100g", "sugars_value"),
+    saturatedFatPer100g: nullable("saturated-fat_100g", "saturated-fat_value"),
+    saltPer100g: nullable("salt_100g", "salt_value"),
+    allergens,
+    sourceUrl: `https://world.openfoodfacts.org/product/${barcode}`,
+  };
 }

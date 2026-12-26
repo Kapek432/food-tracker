@@ -270,6 +270,146 @@ Maks 12 składników. Pomiń wodę, sól, pieprz, przyprawy w śladowych ilości
   }),
 );
 
+const suggestProductSchema = z
+  .object({
+    image: z.string().min(20).optional(),
+    mimeType: z.string().optional(),
+    description: z.string().min(3).max(2000).optional(),
+  })
+  .refine((v) => Boolean(v.image?.trim() || v.description?.trim()), {
+    message: "Podaj zdjęcie produktu lub opis tekstowy",
+  });
+
+interface SuggestProductRaw {
+  name?: string;
+  confidence?: number;
+  caloriesPer100g?: number;
+  proteinPer100g?: number;
+  fatPer100g?: number;
+  carbsPer100g?: number;
+  notes?: string;
+  price?: number;
+  weightG?: number;
+  storeName?: string;
+}
+
+router.post(
+  "/suggest-product",
+  asyncHandler(async (req, res) => {
+    const { apiKey, model } = requireGemini();
+    const body = suggestProductSchema.parse(req.body);
+
+    const desc = body.description?.trim() ?? "";
+    let imagePart: { inlineData: { mimeType: string; data: string } } | null = null;
+    if (body.image) {
+      const { data, mimeType } = parseBase64Image(body.image, body.mimeType);
+      imagePart = { inlineData: { mimeType, data } };
+    }
+
+    const prompt = `Jesteś asystentem bazy produktów spożywczych. Użytkownik chce dodać JEDEN produkt do swojej bazy z makrami na 100 g.
+
+${desc ? `OPIS OD UŻYTKOWNIKA:\n"${desc}"\n` : ""}${imagePart ? "Na załączonym zdjęciu widać produkt spożywczy (opakowanie, etykieta, surowy składnik itp.)." : ""}
+
+Zwróć JSON z polami:
+- "name": precyzyjna polska nazwa produktu (np. "Jogurt grecki naturalny 10%", "Masło ekstra 82%", "Pierś z kurczaka surowa")
+- "confidence": pewność od 0 do 1
+- "caloriesPer100g", "proteinPer100g", "fatPer100g", "carbsPer100g": wartości na 100 g (jeśli widać etykietę — odczytaj z niej; inaczej najlepsza estymacja)
+- "price": cena całego opakowania w PLN (odczytaj ze zdjęcia lub opisu, a jeśli brak, oszacuj typową cenę detaliczną w Polsce; dodatnia liczba lub null)
+- "weightG": masa tego opakowania w gramach (odczytaj lub oszacuj typowe opakowanie; dla produktów na wagę przyjmij 1000 g i cenę za kilogram; dodatnia liczba lub null)
+- "storeName": sklep podany w opisie lub widoczny na zdjęciu, a jeśli brak, zasugeruj prawdopodobny sklep w Polsce oferujący produkt (nazwa lub null)
+- "notes": zaznacz, czy cena, waga i sklep zostały odczytane, czy oszacowane; krótkie wyjaśnienie (1 zdanie) skąd wzięto wartości lub co rozpoznano
+
+Zwróć dokładnie JEDEN produkt — nie listę składników dania.`;
+
+    const ai = new GoogleGenAI({ apiKey });
+    const parts: Array<{ text: string } | { inlineData: { mimeType: string; data: string } }> = [
+      { text: prompt },
+    ];
+    if (imagePart) parts.push(imagePart);
+
+    let parsed: SuggestProductRaw = {};
+    try {
+      const response = await ai.models.generateContent({
+        model,
+        contents: [{ role: "user", parts }],
+        config: {
+          responseMimeType: "application/json",
+          responseJsonSchema: {
+            type: Type.OBJECT,
+            properties: {
+              name: { type: Type.STRING },
+              confidence: { type: Type.NUMBER },
+              caloriesPer100g: { type: Type.NUMBER },
+              proteinPer100g: { type: Type.NUMBER },
+              fatPer100g: { type: Type.NUMBER },
+              carbsPer100g: { type: Type.NUMBER },
+              price: { type: [Type.NUMBER, Type.NULL] },
+              weightG: { type: [Type.NUMBER, Type.NULL] },
+              storeName: { type: [Type.STRING, Type.NULL] },
+              notes: { type: Type.STRING },
+            },
+            propertyOrdering: [
+              "name",
+              "confidence",
+              "caloriesPer100g",
+              "proteinPer100g",
+              "fatPer100g",
+              "carbsPer100g",
+              "price",
+              "weightG",
+              "storeName",
+              "notes",
+            ],
+          },
+        },
+      });
+      parsed = JSON.parse(response.text ?? "{}") as SuggestProductRaw;
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      throw new HttpError(502, `Błąd Gemini: ${msg}`);
+    }
+
+    const name =
+      typeof parsed.name === "string" && parsed.name.trim() ? parsed.name.trim() : null;
+    if (!name) {
+      throw new HttpError(422, "AI nie rozpoznało produktu — spróbuj jaśniejsze zdjęcie lub dokładniejszy opis");
+    }
+
+    const nullableNum = (v: unknown): number | null =>
+      typeof v === "number" && v >= 0 && Number.isFinite(v) ? Math.round(v * 10) / 10 : null;
+
+    const products = await prisma.product.findMany({ select: { id: true, name: true } });
+    const match = fuzzyMatchProduct(name, products);
+
+    res.json({
+      product: {
+        name,
+        confidence:
+          typeof parsed.confidence === "number"
+            ? Math.max(0, Math.min(1, Math.round(parsed.confidence * 100) / 100))
+            : null,
+        suggestedMacros: {
+          caloriesPer100g: nullableNum(parsed.caloriesPer100g),
+          proteinPer100g: nullableNum(parsed.proteinPer100g),
+          fatPer100g: nullableNum(parsed.fatPer100g),
+          carbsPer100g: nullableNum(parsed.carbsPer100g),
+        },
+        suggestedPrice: {
+          price: typeof parsed.price === "number" && Number.isFinite(parsed.price) && parsed.price > 0
+            ? Math.max(0.01, Math.round(parsed.price * 100) / 100) : null,
+          weightG: typeof parsed.weightG === "number" && Number.isFinite(parsed.weightG) && parsed.weightG > 0
+            ? parsed.weightG : null,
+          storeName: typeof parsed.storeName === "string" ? parsed.storeName.trim().slice(0, 60) || null : null,
+        },
+        notes: typeof parsed.notes === "string" ? parsed.notes.trim() : "",
+      },
+      match: match.product
+        ? { productId: match.product.id, productName: match.product.name, score: match.score }
+        : null,
+    });
+  }),
+);
+
 router.post(
   "/suggest-meal",
   asyncHandler(async (req, res) => {

@@ -1,14 +1,15 @@
 import * as React from "react";
 import * as ToastPrimitive from "@radix-ui/react-toast";
-import { X } from "lucide-react";
+import { Trophy, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-type ToastVariant = "default" | "destructive";
+type ToastVariant = "default" | "destructive" | "achievement";
 interface ToastItem {
   id: number;
   title?: string;
   description?: string;
   variant?: ToastVariant;
+  undo?: () => void;
 }
 
 interface ToastContextValue {
@@ -29,7 +30,8 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
 
   const toast = React.useCallback((input: Omit<ToastItem, "id">) => {
     counter.current += 1;
-    setItems((s) => [...s, { id: counter.current, ...input }]);
+    const id=counter.current;
+    setItems((s) => [...s.filter(item=>!input.undo || !item.undo), { id, ...input }]);
   }, []);
 
   const remove = (id: number) => setItems((s) => s.filter((i) => i.id !== id));
@@ -41,16 +43,19 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
         {items.map((item) => (
           <ToastPrimitive.Root
             key={item.id}
+            duration={item.undo ? 9000 : undefined}
             onOpenChange={(open) => {
               if (!open) remove(item.id);
             }}
             className={cn(
               "data-[state=open]:animate-fade-in pointer-events-auto relative flex w-full items-start justify-between gap-3 overflow-hidden rounded-md border p-4 pr-8 shadow-lg",
+              item.variant === "achievement" && "achievement",
               item.variant === "destructive"
                 ? "border-destructive bg-destructive text-destructive-foreground"
                 : "border-border bg-card text-card-foreground",
             )}
           >
+            {item.variant === "achievement" && <Trophy aria-hidden className="shrink-0 text-primary" />}
             <div className="flex-1">
               {item.title && <ToastPrimitive.Title className="text-sm font-semibold">{item.title}</ToastPrimitive.Title>}
               {item.description && (
@@ -59,6 +64,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                 </ToastPrimitive.Description>
               )}
             </div>
+            {item.undo && <ToastPrimitive.Action className="self-center rounded-lg px-2 py-2 text-sm font-bold text-primary hover:bg-muted" altText="Cofnij" onClick={item.undo}>Cofnij</ToastPrimitive.Action>}
             <ToastPrimitive.Close className="absolute right-2 top-2 rounded-md p-1 opacity-70 hover:opacity-100">
               <X className="h-4 w-4" />
             </ToastPrimitive.Close>

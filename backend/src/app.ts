@@ -1,0 +1,46 @@
+import activitiesRouter from "./routes/activities.js";
+import express from "express";
+import cors from "cors";
+import productsRouter from "./routes/products.js";
+import tagsRouter from "./routes/tags.js";
+import storesRouter from "./routes/stores.js";
+import mealsRouter from "./routes/meals.js";
+import diaryRouter from "./routes/diary.js";
+import waterRouter from "./routes/water.js";
+import profileRouter from "./routes/profile.js";
+import statsRouter from "./routes/stats.js";
+import budgetRouter from "./routes/budget.js";
+import shoppingRouter from "./routes/shopping.js";
+import aiRouter from "./routes/ai.js";
+import exportRouter from "./routes/export.js";
+import openFoodFactsRouter from "./routes/openFoodFacts.js";
+import pantryRouter from "./routes/pantry.js";
+import measurementsRouter from "./routes/measurements.js";
+import backupRouter from "./routes/backup.js";
+import { errorHandler } from "./middleware/error.js";
+
+export function createApp() {
+  const app = express();
+  app.use(cors());
+  app.use(express.json({ limit: "10mb" }));
+  app.get("/api/health", (_req, res) => res.json({ status: "ok", time: new Date().toISOString() }));
+  app.use("/api/products", productsRouter);
+  app.use("/api/tags", tagsRouter);
+  app.use("/api/stores", storesRouter);
+  app.use("/api/meals", mealsRouter);
+  app.use("/api/diary", diaryRouter);
+  app.use("/api/water", waterRouter);
+  app.use("/api/activities", activitiesRouter);
+  app.use("/api/profile", profileRouter);
+  app.use("/api/stats", statsRouter);
+  app.use("/api/budget", budgetRouter);
+  app.use("/api/shopping-list", shoppingRouter);
+  app.use("/api/ai", aiRouter);
+  app.use("/api/export", exportRouter);
+  app.use("/api/openfoodfacts", openFoodFactsRouter);
+  app.use("/api/pantry", pantryRouter);
+  app.use("/api/measurements", measurementsRouter);
+  app.use("/api/backup", backupRouter);
+  app.use(errorHandler);
+  return app;
+}

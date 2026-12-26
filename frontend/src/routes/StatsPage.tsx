@@ -1,3 +1,4 @@
+import { Insights } from "@/components/Insights";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -5,8 +6,8 @@ import {
   BarChart,
   CartesianGrid,
   Cell,
-  Line,
-  LineChart,
+  Area,
+  AreaChart,
   Pie,
   PieChart,
   ResponsiveContainer,
@@ -28,7 +29,7 @@ import {
   type TopProductItem,
   type TopResponse,
 } from "@/lib/api";
-import { formatNumber, formatPLN, cn, todayISO } from "@/lib/utils";
+import { formatNumber, formatPLN, cn, shortDate, todayISO } from "@/lib/utils";
 
 export function StatsPage() {
   const today = todayISO();
@@ -40,6 +41,7 @@ export function StatsPage() {
         <TabsList className="flex-wrap h-auto">
           <TabsTrigger value="week">Tydzień</TabsTrigger>
           <TabsTrigger value="month">Miesiąc</TabsTrigger>
+          <TabsTrigger value="insights">Analiza i kalendarz</TabsTrigger>
           <TabsTrigger value="compare">Porównanie</TabsTrigger>
           <TabsTrigger value="top">Top produkty/posiłki</TabsTrigger>
           <TabsTrigger value="rankings">Rankingi</TabsTrigger>
@@ -51,6 +53,7 @@ export function StatsPage() {
         <TabsContent value="month">
           <SummaryPanel range="month" date={today} />
         </TabsContent>
+        <TabsContent value="insights"><Insights/></TabsContent>
         <TabsContent value="compare">
           <ComparePanel date={today} />
         </TabsContent>
@@ -70,11 +73,21 @@ function SummaryPanel({ range, date }: { range: "week" | "month"; date: string }
     queryKey: ["stats", "summary", range, date],
     queryFn: () => statsApi.summary(range, date),
   });
+  const nutrientsQ = useQuery({
+    queryKey: ["stats", "nutrients", q.data?.from, q.data?.to],
+    queryFn: () => statsApi.nutrients(q.data!.from, q.data!.to),
+    enabled: Boolean(q.data),
+  });
 
   if (q.isLoading) return <div className="text-sm text-muted-foreground">Ładowanie…</div>;
   if (!q.data) return null;
   const d = q.data;
 
+  const animation = {
+    isAnimationActive: !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches,
+    animationDuration: 480,
+    animationBegin: 0,
+  };
   const macroPie = [
     { name: "Białko", value: d.totals.protein, key: "protein", color: "hsl(var(--macro-protein))" },
     { name: "Tłuszcz", value: d.totals.fat, key: "fat", color: "hsl(var(--macro-fat))" },
@@ -91,7 +104,10 @@ function SummaryPanel({ range, date }: { range: "week" | "month"; date: string }
   }));
 
   return (
-    <div className="space-y-5">
+    <div className="stats-reveal space-y-5">
+      <p className="text-sm text-muted-foreground">
+        {shortDate(d.from)} - {shortDate(d.to)} · Dni w średniej: {d.days.length}
+      </p>
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
         <SummaryStat label="Kalorie razem" value={`${formatNumber(d.totals.calories, 0)} kcal`} sub={`śr. ${formatNumber(d.averages.calories, 0)}/dzień`} />
         <SummaryStat label="Białko" value={`${formatNumber(d.totals.protein, 0)} g`} sub={`śr. ${formatNumber(d.averages.protein, 1)} g/dzień`} color="var(--macro-protein)" />
@@ -100,6 +116,22 @@ function SummaryPanel({ range, date }: { range: "week" | "month"; date: string }
         <SummaryStat label="Koszt razem" value={d.totals.cost !== null ? formatPLN(d.totals.cost) : "—"} sub={d.averages.cost !== null ? `śr. ${formatPLN(d.averages.cost)}/dzień` : ""} />
         <SummaryStat label="Woda razem" value={`${formatNumber(d.totals.waterMl / 1000, 1)} L`} sub={`śr. ${formatNumber(d.averages.waterMl / 1000, 2)} L/dzień`} />
       </div>
+
+      {nutrientsQ.data && (
+        <Card>
+          <CardHeader className="pb-2"><CardTitle className="text-base">Dodatkowa jakość diety</CardTitle><CardDescription>„co najmniej” oznacza, że część produktów nie ma uzupełnionej wartości.</CardDescription></CardHeader>
+          <CardContent className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {([
+              ["Błonnik", nutrientsQ.data.totals.fiber],
+              ["Cukry", nutrientsQ.data.totals.sugars],
+              ["Tł. nasycone", nutrientsQ.data.totals.saturatedFat],
+              ["Sól", nutrientsQ.data.totals.salt],
+            ] as const).map(([label, item]) => (
+              <div key={label} className="rounded-md bg-muted/40 p-3"><div className="text-xs text-muted-foreground">{label}</div><div className="mt-1 font-semibold tabular-nums">{item.complete ? "" : "≥ "}{formatNumber(item.value, 1)} g</div></div>
+            ))}
+          </CardContent>
+        </Card>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
         <Card>
@@ -110,7 +142,7 @@ function SummaryPanel({ range, date }: { range: "week" | "month"; date: string }
           <CardContent className="h-64">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
-                <Pie data={macroPie} dataKey="value" nameKey="name" innerRadius={50} outerRadius={90} paddingAngle={2}>
+                <Pie {...animation} data={macroPie} dataKey="value" nameKey="name" innerRadius={50} outerRadius={90} paddingAngle={2}>
                   {macroPie.map((m) => (
                     <Cell key={m.key} fill={m.color} />
                   ))}
@@ -135,7 +167,7 @@ function SummaryPanel({ range, date }: { range: "week" | "month"; date: string }
           <CardContent className="h-64">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={chartData} margin={{ top: 5, right: 10, bottom: 0, left: -10 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                <CartesianGrid vertical={false} stroke="hsl(var(--border))" />
                 <XAxis dataKey="date" stroke="hsl(var(--muted-foreground))" fontSize={11} />
                 <YAxis stroke="hsl(var(--muted-foreground))" fontSize={11} />
                 <Tooltip
@@ -145,9 +177,9 @@ function SummaryPanel({ range, date }: { range: "week" | "month"; date: string }
                   cursor={{ fill: "hsl(var(--muted) / 0.4)" }}
                 />
                 <Legend wrapperStyle={{ fontSize: 12 }} />
-                <Bar dataKey="Białko" stackId="a" fill="hsl(var(--macro-protein))" />
-                <Bar dataKey="Tłuszcz" stackId="a" fill="hsl(var(--macro-fat))" />
-                <Bar dataKey="Węglow" stackId="a" fill="hsl(var(--macro-carbs))" />
+                <Bar {...animation} dataKey="Białko" stackId="a" fill="hsl(var(--macro-protein))" />
+                <Bar {...animation} dataKey="Tłuszcz" stackId="a" fill="hsl(var(--macro-fat))" />
+                <Bar {...animation} dataKey="Węglow" stackId="a" fill="hsl(var(--macro-carbs))" />
               </BarChart>
             </ResponsiveContainer>
           </CardContent>
@@ -161,8 +193,8 @@ function SummaryPanel({ range, date }: { range: "week" | "month"; date: string }
           </CardHeader>
           <CardContent className="h-56">
             <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={chartData} margin={{ top: 5, right: 10, bottom: 0, left: -10 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+              <AreaChart data={chartData} margin={{ top: 5, right: 10, bottom: 0, left: -10 }}>
+                <CartesianGrid vertical={false} stroke="hsl(var(--border))" />
                 <XAxis dataKey="date" stroke="hsl(var(--muted-foreground))" fontSize={11} />
                 <YAxis stroke="hsl(var(--muted-foreground))" fontSize={11} />
                 <Tooltip
@@ -170,8 +202,14 @@ function SummaryPanel({ range, date }: { range: "week" | "month"; date: string }
                   labelStyle={tooltipLabelStyle}
                   itemStyle={tooltipItemStyle}
                 />
-                <Line type="monotone" dataKey="Kalorie" stroke="hsl(var(--macro-calories))" strokeWidth={2.5} dot={{ r: 2.5 }} />
-              </LineChart>
+                <defs>
+                  <linearGradient id="calorieFill" x1="0" x2="0" y1="0" y2="1">
+                    <stop stopColor="hsl(var(--primary))" stopOpacity=".4" />
+                    <stop offset="1" stopColor="hsl(var(--primary))" stopOpacity="0" />
+                  </linearGradient>
+                </defs>
+                <Area {...animation} type="monotone" fill="url(#calorieFill)" dataKey="Kalorie" stroke="hsl(var(--macro-calories))" strokeWidth={2.5} dot={{ r: 2.5 }} />
+              </AreaChart>
             </ResponsiveContainer>
           </CardContent>
         </Card>
@@ -182,7 +220,7 @@ function SummaryPanel({ range, date }: { range: "week" | "month"; date: string }
           <CardContent className="h-56">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={chartData} margin={{ top: 5, right: 10, bottom: 0, left: -10 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                <CartesianGrid vertical={false} stroke="hsl(var(--border))" />
                 <XAxis dataKey="date" stroke="hsl(var(--muted-foreground))" fontSize={11} />
                 <YAxis stroke="hsl(var(--muted-foreground))" fontSize={11} />
                 <Tooltip
@@ -192,7 +230,7 @@ function SummaryPanel({ range, date }: { range: "week" | "month"; date: string }
                   itemStyle={tooltipItemStyle}
                   cursor={{ fill: "hsl(var(--muted) / 0.4)" }}
                 />
-                <Bar dataKey="Koszt" fill="hsl(var(--primary))" radius={[6, 6, 0, 0]} />
+                <Bar {...animation} dataKey="Koszt" fill="hsl(var(--primary))" radius={[6, 6, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </CardContent>
@@ -238,7 +276,7 @@ function ComparePanel({ date }: { date: string }) {
           <Card className="md:col-span-2">
             <CardHeader className="pb-3">
               <CardTitle className="text-base">Zmiana procentowa</CardTitle>
-              <CardDescription>obecny vs poprzedni</CardDescription>
+              <CardDescription>Porównanie średnich dziennych</CardDescription>
             </CardHeader>
             <CardContent className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
               <DeltaPill label="Kalorie" pct={q.data.delta.caloriesPct} />

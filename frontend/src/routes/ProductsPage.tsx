@@ -1,6 +1,7 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, Search, Star, Trash2, Apple, Tag as TagIcon } from "lucide-react";
+import { Plus, Search, Star, Trash2, Apple, Tag as TagIcon, Sparkles, Barcode } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,23 +11,43 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { productsApi, tagsApi, getErrorMessage } from "@/lib/api";
 import { formatNumber, formatPLN, cn } from "@/lib/utils";
 import { ProductDialog } from "@/components/products/ProductDialog";
+import { AIProductDialog } from "@/components/products/AIProductDialog";
+import { BarcodeProductDialog } from "@/components/products/BarcodeProductDialog";
 import { useToast } from "@/components/ui/toast";
+import { useDebouncedValue } from "@/lib/hooks";
 
 export function ProductsPage() {
   const qc = useQueryClient();
   const { toast } = useToast();
-  const [search, setSearch] = useState("");
-  const [tagId, setTagId] = useState<number | null>(null);
+  const [params, setParams] = useSearchParams();
+  const [search, setSearch] = useState(params.get("q") ?? "");
+  const [tagId, setTagId] = useState<number | null>(() => params.get("tag") ? Number(params.get("tag")) : null);
+  const page = Math.max(1, Number(params.get("page") ?? 1) || 1);
+  const debouncedSearch = useDebouncedValue(search.trim(), 300);
   const [open, setOpen] = useState(false);
+  const [aiOpen, setAiOpen] = useState(false);
+  const [barcodeOpen, setBarcodeOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
+  useEffect(() => {
+    const id = Number(params.get("edit"));
+    if (!Number.isInteger(id) || id <= 0) return;
+    setEditingId(id);
+    setOpen(true);
+    const next = new URLSearchParams(params);
+    next.delete("edit");
+    setParams(next, {replace:true});
+  }, [params, setParams]);
 
   const productsQ = useQuery({
-    queryKey: ["products", { search, tagId }],
+    queryKey: ["products", { search: debouncedSearch, tagId, page }],
     queryFn: () =>
       productsApi.list({
-        search: search.trim() || undefined,
+        search: debouncedSearch || undefined,
         tagId: tagId ?? undefined,
+        page,
+        pageSize: 24,
       }),
+    placeholderData: (previous) => previous,
   });
   const tagsQ = useQuery({ queryKey: ["tags"], queryFn: tagsApi.list });
 
@@ -46,11 +67,22 @@ export function ProductsPage() {
 
   const sorted = useMemo(() => {
     if (!productsQ.data) return [];
-    return [...productsQ.data].sort((a, b) => {
+    return [...productsQ.data.items].sort((a, b) => {
       if (a.isFavorite !== b.isFavorite) return a.isFavorite ? -1 : 1;
       return a.name.localeCompare(b.name);
     });
   }, [productsQ.data]);
+
+  const updateFilters = (next: { search?: string; tagId?: number | null; page?: number }) => {
+    const nextSearch = next.search ?? search;
+    const nextTag = next.tagId === undefined ? tagId : next.tagId;
+    const nextPage = next.page ?? 1;
+    const query = new URLSearchParams();
+    if (nextSearch.trim()) query.set("q", nextSearch.trim());
+    if (nextTag) query.set("tag", String(nextTag));
+    if (nextPage > 1) query.set("page", String(nextPage));
+    setParams(query, { replace: true });
+  };
 
   const openAdd = () => {
     setEditingId(null);
@@ -67,9 +99,17 @@ export function ProductsPage() {
         title="Produkty"
         description="Baza produktów z makrami, tagami, porcjami i cenami."
         actions={
-          <Button onClick={openAdd}>
-            <Plus className="h-4 w-4" /> Nowy produkt
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" onClick={() => setBarcodeOpen(true)}>
+              <Barcode className="h-4 w-4" /> Skanuj EAN
+            </Button>
+            <Button variant="outline" onClick={() => setAiOpen(true)}>
+              <Sparkles className="h-4 w-4" /> Dodaj z AI
+            </Button>
+            <Button onClick={openAdd}>
+              <Plus className="h-4 w-4" /> Nowy produkt
+            </Button>
+          </div>
         }
       />
 
@@ -81,12 +121,15 @@ export function ProductsPage() {
               className="pl-9"
               placeholder="Szukaj produktów…"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                updateFilters({ search: e.target.value, page: 1 });
+              }}
             />
           </div>
           <div className="flex flex-wrap gap-1.5">
             <button
-              onClick={() => setTagId(null)}
+              onClick={() => { setTagId(null); updateFilters({ tagId: null, page: 1 }); }}
               className={cn(
                 "px-3 py-1.5 rounded-full text-xs font-medium border transition-colors",
                 tagId === null
@@ -99,7 +142,7 @@ export function ProductsPage() {
             {tagsQ.data?.map((t) => (
               <button
                 key={t.id}
-                onClick={() => setTagId(t.id)}
+                onClick={() => { setTagId(t.id); updateFilters({ tagId: t.id, page: 1 }); }}
                 className={cn(
                   "px-3 py-1.5 rounded-full text-xs font-medium border transition-colors",
                   tagId === t.id
@@ -115,7 +158,9 @@ export function ProductsPage() {
       </Card>
 
       {productsQ.isLoading ? (
-        <div className="text-sm text-muted-foreground">Ładowanie…</div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3" aria-label="Ładowanie produktów">{Array.from({ length: 6 }, (_, index) => <div key={index} className="h-44 animate-pulse rounded-lg bg-muted" />)}</div>
+      ) : productsQ.isError ? (
+        <EmptyState title="Nie udało się wczytać produktów" description={getErrorMessage(productsQ.error)} action={<Button onClick={() => productsQ.refetch()}>Spróbuj ponownie</Button>} />
       ) : sorted.length === 0 ? (
         <EmptyState
           icon={<Apple className="h-10 w-10" />}
@@ -146,7 +191,8 @@ export function ProductsPage() {
                   <Button
                     variant="ghost"
                     size="icon"
-                    className={cn("h-8 w-8", p.isFavorite ? "text-yellow-500" : "text-muted-foreground")}
+                    className={cn("min-h-11 min-w-11", p.isFavorite ? "text-yellow-500" : "text-muted-foreground")}
+                    aria-label={p.isFavorite ? `Usuń ${p.name} z ulubionych` : `Dodaj ${p.name} do ulubionych`}
                     onClick={(e) => {
                       e.stopPropagation();
                       favoriteM.mutate(p.id);
@@ -157,7 +203,8 @@ export function ProductsPage() {
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                    className="min-h-11 min-w-11 text-muted-foreground hover:text-destructive"
+                    aria-label={`Usuń produkt ${p.name}`}
                     onClick={(e) => {
                       e.stopPropagation();
                       if (confirm(`Usunąć produkt "${p.name}"?`)) removeM.mutate(p.id);
@@ -200,7 +247,31 @@ export function ProductsPage() {
         </div>
       )}
 
+      {productsQ.data && productsQ.data.total > productsQ.data.pageSize && (
+        <div className="mt-5 flex items-center justify-center gap-3" aria-label="Paginacja produktów">
+          <Button variant="outline" disabled={page <= 1} onClick={() => updateFilters({ page: page - 1 })}>
+            Poprzednia
+          </Button>
+          <span className="text-sm text-muted-foreground">
+            Strona {page} z {Math.ceil(productsQ.data.total / productsQ.data.pageSize)}
+          </span>
+          <Button
+            variant="outline"
+            disabled={page * productsQ.data.pageSize >= productsQ.data.total}
+            onClick={() => updateFilters({ page: page + 1 })}
+          >
+            Następna
+          </Button>
+        </div>
+      )}
+
       <ProductDialog open={open} onOpenChange={setOpen} productId={editingId} />
+      <AIProductDialog open={aiOpen} onOpenChange={setAiOpen} />
+      <BarcodeProductDialog
+        open={barcodeOpen}
+        onOpenChange={setBarcodeOpen}
+        onLocalProduct={(product) => { setEditingId(product.id); setOpen(true); }}
+      />
     </>
   );
 }

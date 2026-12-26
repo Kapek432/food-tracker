@@ -27,6 +27,11 @@ model UserProfile {
   budgetWeekly  Float?
   budgetMonthly Float?
 
+  targetWeightKg       Float?
+  targetWeeklyChangeKg Float?
+
+  bodyMeasurements BodyMeasurement[]
+
   updatedAt DateTime @updatedAt
 }
 
@@ -37,6 +42,12 @@ model Product {
   proteinPer100g  Float
   fatPer100g      Float
   carbsPer100g    Float
+  fiberPer100g    Float?
+  sugarsPer100g   Float?
+  saturatedFatPer100g Float?
+  saltPer100g     Float?
+  allergens       String?
+  barcode         String?  @unique
   isFavorite      Boolean  @default(false)
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
@@ -46,6 +57,8 @@ model Product {
   prices     ProductPrice[]
   mealItems  MealItem[]
   diaryItems DiaryItem[]
+  pantryStock PantryStock?
+  shoppingItems ShoppingListItem[]
 }
 
 model Tag {
@@ -66,6 +79,7 @@ model Store {
   id     Int            @id @default(autoincrement())
   name   String         @unique
   prices ProductPrice[]
+  shoppingItems ShoppingListItem[]
 }
 
 model ProductPrice {
@@ -83,7 +97,12 @@ model Meal {
   id           Int      @id @default(autoincrement())
   name         String
   isFavorite   Boolean  @default(false)
+  toCook       Boolean  @default(false)
+  instructions String?
+  rating       Int?
+  prepTimeMin  Int?
   prepPortions Float    @default(1)
+  preparedWeightG Float?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
@@ -109,6 +128,7 @@ model DiaryEntry {
   portions  Float    @default(1)
   createdAt DateTime @default(now())
 
+  pantryUsage String?
   items DiaryItem[]
 }
 
@@ -136,4 +156,87 @@ model AiMealSuggestionFeedback {
   requestJson    String
   suggestionJson String
   createdAt      DateTime @default(now())
+}
+
+model ShoppingList {
+  id        Int      @id @default(autoincrement())
+  name      String?
+  fromDate  DateTime
+  toDate    DateTime
+  status    String   @default("DRAFT")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  items ShoppingListItem[]
+}
+
+model ShoppingListItem {
+  id             Int      @id @default(autoincrement())
+  shoppingList   ShoppingList @relation(fields: [shoppingListId], references: [id], onDelete: Cascade)
+  shoppingListId Int
+  product        Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  productId      Int?
+  manualName     String?
+  requiredGrams  Float?
+  quantity       Float
+  unit           String   @default("GRAM")
+  packageGrams   Float?
+  store          Store?   @relation(fields: [storeId], references: [id], onDelete: SetNull)
+  storeId        Int?
+  estimatedCost  Float?
+  source         String   @default("PLAN")
+  checked        Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([shoppingListId, checked])
+}
+
+model PantryStock {
+  id        Int      @id @default(autoincrement())
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  productId Int      @unique
+  quantityG Float    @default(0)
+  expiresOn String?
+  minimumG Float @default(0)
+  updatedAt DateTime @updatedAt
+}
+
+model WasteLog {
+  id Int @id @default(autoincrement())
+  name String
+  grams Float
+  cost Float?
+  createdAt DateTime @default(now())
+}
+
+model BodyMeasurement {
+  id         Int      @id @default(autoincrement())
+  profile    UserProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  profileId  Int
+  date       DateTime
+  weightKg   Float?
+  waistCm    Float?
+  chestCm    Float?
+  hipsCm     Float?
+  thighCm    Float?
+  armCm      Float?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([profileId, date])
+  @@index([profileId, date])
+}
+
+model ActivityLog {
+  id              Int      @id @default(autoincrement())
+  date            DateTime
+  type            String
+  durationSeconds Int
+  gymSplit        String?
+  distanceKm      Float?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([date])
 }

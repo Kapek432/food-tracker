@@ -5,7 +5,6 @@ import {
   bestPricePerGram,
   dateRangeUTC,
   dateToISO,
-  daysInRange,
   endOfMonthUTC,
   endOfWeekSunday,
   macrosForItem,
@@ -159,15 +158,119 @@ function totalsFromMap(map: Map<string, DayBucket>) {
   return totals;
 }
 
-function rangeFor(rangeType: "week" | "month", dateStr: string) {
-  const date = normalizeDate(dateStr);
+function rangeFor(rangeType: "week" | "month", input: Date | string) {
+  const date = normalizeDate(input);
+  if (Number.isNaN(date.getTime())) throw new HttpError(400, "Invalid date");
   if (rangeType === "week") {
     return { from: startOfWeekMonday(date), to: endOfWeekSunday(date) };
   }
   return { from: startOfMonthUTC(date), to: endOfMonthUTC(date) };
 }
 
-// Original macros endpoint (unchanged)
+function todayDate(): Date {
+  const now = new Date();
+  return new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
+}
+
+function throughToday(range: { from: Date; to: Date }, today: Date) {
+  return { from: range.from, to: range.to > today ? today : range.to };
+}
+
+function summarizePeriod(
+  totals: ReturnType<typeof totalsFromMap>,
+  dayCount: number,
+  { from, to }: { from: Date; to: Date },
+) {
+  const divisor = dayCount || 1;
+  return {
+    from: dateToISO(from),
+    to: dateToISO(to),
+    totals: {
+      ...roundMacros(totals),
+      cost: totals.costKnown ? Math.round(totals.cost * 100) / 100 : null,
+      waterMl: Math.round(totals.waterMl),
+    },
+    averages: {
+      ...roundMacros({
+        calories: totals.calories / divisor,
+        protein: totals.protein / divisor,
+        fat: totals.fat / divisor,
+        carbs: totals.carbs / divisor,
+      }),
+      cost: totals.costKnown ? Math.round((totals.cost / divisor) * 100) / 100 : null,
+      waterMl: Math.round(totals.waterMl / divisor),
+    },
+  };
+}
+
+router.get("/insights",asyncHandler(async (_req,res)=>{
+  const today=todayDate();
+  const from=shiftDaysUTC(startOfWeekMonday(today),-13*7);
+  const range={gte:from,lt:shiftDaysUTC(today,1)};
+  const [values,activities,measurements,entries,recipes,allDays,allMeals]=await Promise.all([
+    aggregateDays(from,today),
+    prisma.activityLog.findMany({where:{date:range},select:{date:true,durationSeconds:true}}),
+    prisma.bodyMeasurement.findMany({where:{date:range},select:{date:true,weightKg:true}}),
+    prisma.diaryEntry.findMany({where:{date:range},include:{
+      meal:{include:{items:{include:{product:{select:{caloriesPer100g:true}}}}}},
+      items:{include:{product:{select:{caloriesPer100g:true}}}},
+    }}),
+    prisma.meal.count(),
+    prisma.diaryEntry.findMany({where:{date:{lt:range.lt}},distinct:["date"],select:{date:true}}),
+    prisma.diaryEntry.findMany({where:{date:{lt:range.lt},mealId:{not:null}},distinct:["mealId"],select:{mealId:true}}),
+  ]);
+  const slots=new Map<string,Record<string,number>>();
+  const products=new Map<string,Set<number>>();
+  const meals=new Map<string,string[]>();
+  for(const entry of entries){
+    const date=dateToISO(entry.date);
+    const day=slots.get(date)??Object.create(null);
+    const ids=products.get(date)??new Set<number>();
+    const names=meals.get(date)??[];
+    const label=entry.mealLabel||"Pozostałe";
+    let kcal=0;
+    for(const it of entry.items){ids.add(it.productId);kcal+=it.grams*it.product.caloriesPer100g/100}
+    if(entry.meal){
+      names.push(entry.meal.name);
+      for(const it of entry.meal.items){
+        ids.add(it.productId);
+        kcal+=it.grams*it.product.caloriesPer100g/100*entry.portions/entry.meal.prepPortions;
+      }
+    }
+    day[label]=(day[label]??0)+kcal;
+    slots.set(date,day); products.set(date,ids); meals.set(date,names);
+  }
+  res.json({recipes,activeDays:allDays.length,uniqueMeals:allMeals.length,days:serializeDays(values).map(d=>({
+    ...d,slots:slots.get(d.date)??{},products:[...products.get(d.date)??[]],meals:meals.get(d.date)??[],
+    weight:measurements.find(m=>dateToISO(m.date)===d.date)?.weightKg??null,
+    minutes:activities.filter(a=>dateToISO(a.date)===d.date).reduce((s,a)=>s+a.durationSeconds/60,0)
+  }))});
+}));
+
+router.get(
+  "/activity",
+  asyncHandler(async (req, res) => {
+    const today = todayDate();
+    const from = shiftDaysUTC(startOfWeekMonday(today), -13 * 7);
+    const entries = await prisma.diaryEntry.findMany({
+      where: { date: { gte: from, lt: shiftDaysUTC(today, 1) } },
+      select: { date: true, mealLabel: true },
+    });
+    const slots = new Map<string, Set<string>>();
+    for (const entry of entries) {
+      const date = dateToISO(entry.date);
+      const labels = slots.get(date) ?? new Set<string>();
+      labels.add(entry.mealLabel || "Pozostałe");
+      slots.set(date, labels);
+    }
+    res.json({
+      from: dateToISO(from),
+      to: dateToISO(today),
+      counts: Object.fromEntries([...slots].map(([date, labels]) => [date, labels.size])),
+    });
+  }),
+);
+
 router.get(
   "/macros",
   asyncHandler(async (req, res) => {
@@ -184,40 +287,28 @@ router.get(
 router.get(
   "/summary",
   asyncHandler(async (req, res) => {
-    const rangeType = (req.query.range as "week" | "month") || "week";
-    const date = (req.query.date as string) || dateToISO(new Date());
-    if (rangeType !== "week" && rangeType !== "month") {
-      throw new HttpError(400, "range must be week or month");
+    const rangeType = req.query.range || "week";
+    const today = todayDate();
+    let period;
+    if (rangeType === "custom") {
+      const { from, to } = req.query;
+      if (typeof from !== "string" || typeof to !== "string") {
+        throw new HttpError(400, "from and to query params required (YYYY-MM-DD)");
+      }
+      period = { from: normalizeDate(from), to: normalizeDate(to) };
+      if (!(period.from <= period.to)) throw new HttpError(400, "Invalid date range");
+    } else {
+      if (rangeType !== "week" && rangeType !== "month") {
+        throw new HttpError(400, "range must be week, month or custom");
+      }
+      period = rangeFor(rangeType, (req.query.date as string) || dateToISO(today));
     }
-    const r = rangeFor(rangeType, date);
+    const r = throughToday(period, today);
     const map = await aggregateDays(r.from, r.to);
-    const days = serializeDays(map);
-    const totals = totalsFromMap(map);
-    const dayCount = daysInRange(r.from, r.to);
-    const averages = {
-      calories: Math.round(totals.calories / dayCount),
-      protein: Math.round((totals.protein / dayCount) * 10) / 10,
-      fat: Math.round((totals.fat / dayCount) * 10) / 10,
-      carbs: Math.round((totals.carbs / dayCount) * 10) / 10,
-      cost: totals.costKnown ? Math.round((totals.cost / dayCount) * 100) / 100 : null,
-      waterMl: Math.round(totals.waterMl / dayCount),
-    };
     res.json({
       range: rangeType,
-      from: dateToISO(r.from),
-      to: dateToISO(r.to),
-      days,
-      totals: {
-        ...roundMacros({
-          calories: totals.calories,
-          protein: totals.protein,
-          fat: totals.fat,
-          carbs: totals.carbs,
-        }),
-        cost: totals.costKnown ? Math.round(totals.cost * 100) / 100 : null,
-        waterMl: Math.round(totals.waterMl),
-      },
-      averages,
+      ...summarizePeriod(totalsFromMap(map), map.size, r),
+      days: serializeDays(map),
     });
   }),
 );
@@ -226,16 +317,14 @@ router.get(
   "/compare",
   asyncHandler(async (req, res) => {
     const rangeType = (req.query.range as "week" | "month") || "week";
-    const date = (req.query.date as string) || dateToISO(new Date());
+    const today = todayDate();
+    const date = (req.query.date as string) || dateToISO(today);
     if (rangeType !== "week" && rangeType !== "month") {
       throw new HttpError(400, "range must be week or month");
     }
-    const curr = rangeFor(rangeType, date);
-    const offset = rangeType === "week" ? -7 : -daysInRange(curr.from, curr.to);
-    const prev = {
-      from: shiftDaysUTC(curr.from, offset),
-      to: shiftDaysUTC(curr.to, offset),
-    };
+    const curr = throughToday(rangeFor(rangeType, date), today);
+    const prevDate = shiftDaysUTC(curr.from, -1);
+    const prev = throughToday(rangeFor(rangeType, prevDate), today);
 
     const [currMap, prevMap] = await Promise.all([
       aggregateDays(curr.from, curr.to),
@@ -244,51 +333,28 @@ router.get(
 
     const currTotals = totalsFromMap(currMap);
     const prevTotals = totalsFromMap(prevMap);
-    const currDays = daysInRange(curr.from, curr.to);
-    const prevDays = daysInRange(prev.from, prev.to);
-
-    const buildSide = (totals: ReturnType<typeof totalsFromMap>, days: number, from: Date, to: Date) => ({
-      from: dateToISO(from),
-      to: dateToISO(to),
-      totals: {
-        ...roundMacros({
-          calories: totals.calories,
-          protein: totals.protein,
-          fat: totals.fat,
-          carbs: totals.carbs,
-        }),
-        cost: totals.costKnown ? Math.round(totals.cost * 100) / 100 : null,
-        waterMl: Math.round(totals.waterMl),
-      },
-      averages: {
-        calories: Math.round(totals.calories / days),
-        protein: Math.round((totals.protein / days) * 10) / 10,
-        fat: Math.round((totals.fat / days) * 10) / 10,
-        carbs: Math.round((totals.carbs / days) * 10) / 10,
-        cost: totals.costKnown ? Math.round((totals.cost / days) * 100) / 100 : null,
-        waterMl: Math.round(totals.waterMl / days),
-      },
-    });
-
-    const pctDelta = (a: number, b: number) => {
+    const pctDelta = (key: "calories" | "protein" | "fat" | "carbs" | "cost" | "waterMl") => {
+      if (!currMap.size || !prevMap.size) return null;
+      const a = currTotals[key] / currMap.size;
+      const b = prevTotals[key] / prevMap.size;
       if (b === 0) return a === 0 ? 0 : null;
       return Math.round(((a - b) / b) * 100 * 10) / 10;
     };
 
     res.json({
       range: rangeType,
-      current: buildSide(currTotals, currDays, curr.from, curr.to),
-      previous: buildSide(prevTotals, prevDays, prev.from, prev.to),
+      current: summarizePeriod(currTotals, currMap.size, curr),
+      previous: summarizePeriod(prevTotals, prevMap.size, prev),
       delta: {
-        caloriesPct: pctDelta(currTotals.calories, prevTotals.calories),
-        proteinPct: pctDelta(currTotals.protein, prevTotals.protein),
-        fatPct: pctDelta(currTotals.fat, prevTotals.fat),
-        carbsPct: pctDelta(currTotals.carbs, prevTotals.carbs),
+        caloriesPct: pctDelta("calories"),
+        proteinPct: pctDelta("protein"),
+        fatPct: pctDelta("fat"),
+        carbsPct: pctDelta("carbs"),
         costPct:
           currTotals.costKnown && prevTotals.costKnown
-            ? pctDelta(currTotals.cost, prevTotals.cost)
+            ? pctDelta("cost")
             : null,
-        waterMlPct: pctDelta(currTotals.waterMl, prevTotals.waterMl),
+        waterMlPct: pctDelta("waterMl"),
       },
     });
   }),
@@ -298,7 +364,8 @@ router.get(
   "/top",
   asyncHandler(async (req, res) => {
     const rangeType = (req.query.range as "week" | "month") || "week";
-    const date = (req.query.date as string) || dateToISO(new Date());
+    const today = todayDate();
+    const date = (req.query.date as string) || dateToISO(today);
     const kind = (req.query.kind as "product" | "meal") || "product";
     const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 10));
     if (rangeType !== "week" && rangeType !== "month") {
@@ -307,7 +374,7 @@ router.get(
     if (kind !== "product" && kind !== "meal") {
       throw new HttpError(400, "kind must be product or meal");
     }
-    const r = rangeFor(rangeType, date);
+    const r = throughToday(rangeFor(rangeType, date), today);
     const range = { gte: r.from, lte: new Date(r.to) };
     range.lte.setUTCHours(23, 59, 59, 999);
 
@@ -448,6 +515,49 @@ router.get(
       .slice(0, limit);
 
     res.json({ metric, items: ranked });
+  }),
+);
+
+router.get(
+  "/nutrients",
+  asyncHandler(async (req, res) => {
+    const from = req.query.from as string | undefined;
+    const to = req.query.to as string | undefined;
+    if (!from || !to) throw new HttpError(400, "from and to query params required");
+    const entries = await prisma.diaryEntry.findMany({
+      where: { date: dateRangeUTC(from, to) },
+      include: {
+        meal: { include: { items: { include: { product: true } } } },
+        items: { include: { product: true } },
+      },
+    });
+    const totals = {
+      fiber: { value: 0, complete: true },
+      sugars: { value: 0, complete: true },
+      saturatedFat: { value: 0, complete: true },
+      salt: { value: 0, complete: true },
+    };
+    const add = (product: any, grams: number) => {
+      const fields = [
+        ["fiber", product.fiberPer100g],
+        ["sugars", product.sugarsPer100g],
+        ["saturatedFat", product.saturatedFatPer100g],
+        ["salt", product.saltPer100g],
+      ] as const;
+      for (const [key, value] of fields) {
+        if (value == null) totals[key].complete = false;
+        else totals[key].value += (value * grams) / 100;
+      }
+    };
+    for (const entry of entries) {
+      if (entry.meal) {
+        const factor = (entry.portions || 1) / (entry.meal.prepPortions || 1);
+        for (const item of entry.meal.items) add(item.product, item.grams * factor);
+      }
+      for (const item of entry.items) add(item.product, item.grams);
+    }
+    for (const value of Object.values(totals)) value.value = Math.round(value.value * 10) / 10;
+    res.json({ from, to, totals });
   }),
 );
 

@@ -1,0 +1,103 @@
+.daily-overview, .daily-stack, .day-meals {
+  display: grid;
+  gap: clamp(12px, 1.4vw, 22px);
+}
+.daily-overview { grid-template-columns: minmax(0, 1.8fr) minmax(310px, 1fr); }
+.daily-stack { grid-template-rows: 1fr 1fr; }
+.daily-widget {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: stretch;
+  gap: 9px;
+  padding: 18px 21px;
+}
+.daily-widget h2 { display: flex; align-items: center; gap: 8px; font-size: 17px; font-weight: 750; letter-spacing: -.03em; }
+.daily-widget h2 svg { width: 19px; height: 19px; }
+.daily-value { font-size: 27px; letter-spacing: -.05em; font-weight: 760; line-height: 1.25; }
+.daily-value small, .nutrients small { color: hsl(var(--muted-foreground)); font-weight: 550; letter-spacing: -.01em; }
+.daily-value small { font-size: 14px; }
+.water-widget { position: relative; background-image: linear-gradient(112deg, transparent 30%, #57b5ff11); }
+.water-glass { position: absolute; pointer-events: none; right: 6%; bottom: 13%; width: 21%; max-width: 86px; height: 72%; }
+@container (max-width: 275px) {
+  .water-widget button:nth-child(2) { display: none; }
+  .daily-value small { display: block; font-size: 12px; }
+}
+@container (max-width: 210px) {
+  .daily-widget h2 { font-size: 14px; }
+  .daily-widget h2 svg { display: none; }
+  .daily-value { font-size: 21px; }
+  .water-glass { height: 38%; width: 25%; bottom: 40%; }
+  .water-widget button { min-height: 36px; font-size: 11px; padding: 0 6px; }
+  .water-widget button:first-child { flex-grow: 1; }
+  .water-widget button:last-child { width: 36px; }
+}
+.balance {
+  --start: #269474;
+  --end: #90ce39;
+  background-image: radial-gradient(ellipse at 12% 100%, hsl(var(--primary) / .08), transparent 75%);
+  display: flex;
+  flex-direction: column;
+  padding: 24px clamp(20px, 2vw, 32px);
+}
+.dark .balance { --start: #75dca1; --end: #d2ff74; }
+.measurements {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 44% 1fr;
+  gap: 6%;
+  align-items: center;
+  padding-top: 13px;
+}
+.gauge {
+  container-type: inline-size;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  justify-self: center;
+  width: 100%;
+  max-width: 255px;
+  aspect-ratio: 1;
+  font-size: 14px;
+}
+.gauge strong { font-size: 27cqw; line-height: 1.08; letter-spacing: -.055em; font-weight: 750; }
+.gauge strong.long { font-size: 21cqw; }
+.gauge-progress { transition: stroke-dashoffset .6s ease; animation: ring-enter .65s ease-out; }
+@keyframes ring-enter { from { stroke-dashoffset: 100; } }
+.nutrients { display: grid; gap: clamp(18px, 1.7vw, 30px); font-size: 14px; min-width: 0; }
+.day-meals { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.day-meals-many { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.meal-hero { position: relative; display: block; aspect-ratio: 1.92; overflow: hidden; }
+.day-meals-many .meal-hero { aspect-ratio: 2.45; }
+.meal-hero img { transition: transform .35s ease; }
+.day-meal:hover .meal-hero img { transform: scale(1.05); }
+.meal-hero > span:last-child, .meal-compact > span {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 11px; line-height: 1.3; font-weight: 700;
+}
+.meal-hero > span:last-child {
+  position: absolute; top: 12px; left: 12px; background: #101010c4; color: white;
+  border-radius: 100px; backdrop-filter: blur(12px); padding: 6px 11px;
+}
+.meal-compact { display: block; padding: 16px 16px 0; color: hsl(var(--primary)); }
+@media (max-width: 989px) {
+  .daily-overview { grid-template-columns: minmax(0, 1fr); }
+  .daily-stack, .day-meals { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto; }
+  .gauge { max-width: 215px; }
+}
+@media (max-width: 639px) {
+  .daily-widget { padding: 13px 10px; }
+  .daily-stack { gap: 10px; }
+  .balance { padding: 15px 13px; }
+  .measurements { grid-template-columns: 42% 1fr; gap: 4%; }
+  .gauge { font-size: 11px; }
+  .nutrients { font-size: clamp(11px, 3vw, 13px); gap: 11px; }
+  .nutrients small { font-size: 10px; }
+  .day-meals .meal-hero { aspect-ratio: 1.5; }
+  .meal-hero > span:last-child { top: 8px; left: 8px; padding: 4px 8px; font-size: 10px; }
+  .meal-compact { padding: 11px 11px 0; }
+}

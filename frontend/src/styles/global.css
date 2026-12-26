@@ -2,71 +2,74 @@
 @tailwind components;
 @tailwind utilities;
 
+
+@font-face {
+  font-family: 'Manrope';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 800;
+  src: url(/fonts/manrope-latin-ext-wght-normal.woff2) format('woff2-variations');
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+
+
+@font-face {
+  font-family: 'Manrope';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 800;
+  src: url(/fonts/manrope-latin-wght-normal.woff2) format('woff2-variations');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
 @layer base {
   :root {
-    --background: 0 0% 100%;
-    --foreground: 220 30% 12%;
-
+    color-scheme: light;
+    --background: 70 22% 95%;
+    --foreground: 118 16% 11%;
     --card: 0 0% 100%;
-    --card-foreground: 220 30% 12%;
-
-    --primary: 160 84% 39%;
-    --primary-foreground: 160 100% 97%;
-
-    --secondary: 160 20% 96%;
-    --secondary-foreground: 160 50% 20%;
-
-    --muted: 220 14% 96%;
-    --muted-foreground: 220 12% 45%;
-
-    --accent: 160 50% 94%;
-    --accent-foreground: 160 60% 20%;
-
-    --destructive: 0 80% 55%;
+    --card-foreground: 118 16% 11%;
+    --primary: 96 59% 29%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 80 22% 99%;
+    --secondary-foreground: 110 20% 20%;
+    --muted: 77 14% 93%;
+    --muted-foreground: 109 7% 36%;
+    --accent: 85 55% 90%;
+    --accent-foreground: 99 54% 20%;
+    --destructive: 0 70% 45%;
     --destructive-foreground: 0 0% 100%;
-
-    --border: 220 14% 90%;
-    --input: 220 14% 90%;
-    --ring: 160 84% 39%;
-
-    --macro-protein: 200 80% 50%;
-    --macro-fat: 35 90% 55%;
-    --macro-carbs: 280 70% 60%;
-    --macro-calories: 160 84% 39%;
-
-    --radius: 0.75rem;
+    --border: 81 10% 88%;
+    --input: 81 8% 80%;
+    --ring: 96 59% 29%;
+    --macro-protein: 202 79% 37%;
+    --macro-fat: 29 86% 36%;
+    --macro-carbs: 264 45% 49%;
+    --macro-calories: 96 59% 29%;
+    --radius: 0.9rem;
   }
-
   .dark {
-    --background: 220 28% 8%;
-    --foreground: 210 20% 96%;
-
-    --card: 220 25% 11%;
-    --card-foreground: 210 20% 96%;
-
-    --primary: 160 75% 48%;
-    --primary-foreground: 160 100% 8%;
-
-    --secondary: 220 22% 16%;
-    --secondary-foreground: 210 20% 96%;
-
-    --muted: 220 22% 16%;
-    --muted-foreground: 220 14% 65%;
-
-    --accent: 160 40% 18%;
-    --accent-foreground: 160 70% 85%;
-
-    --destructive: 0 70% 55%;
-    --destructive-foreground: 210 20% 98%;
-
-    --border: 220 18% 20%;
-    --input: 220 18% 20%;
-    --ring: 160 75% 48%;
-
-    --macro-protein: 200 85% 60%;
-    --macro-fat: 35 95% 60%;
-    --macro-carbs: 280 75% 70%;
-    --macro-calories: 160 75% 55%;
+    color-scheme: dark;
+    --background: 220 9% 7%;
+    --foreground: 90 12% 97%;
+    --card: 228 8% 12%;
+    --card-foreground: 90 12% 97%;
+    --primary: 87 91% 73%;
+    --primary-foreground: 98 26% 10%;
+    --secondary: 220 7% 10%;
+    --secondary-foreground: 90 12% 97%;
+    --muted: 225 6% 18%;
+    --muted-foreground: 220 8% 69%;
+    --accent: 88 15% 16%;
+    --accent-foreground: 88 85% 78%;
+    --destructive: 0 80% 65%;
+    --destructive-foreground: 0 0% 10%;
+    --border: 228 6% 18%;
+    --input: 225 6% 26%;
+    --ring: 87 91% 73%;
+    --macro-protein: 207 100% 76%;
+    --macro-fat: 32 100% 75%;
+    --macro-carbs: 263 100% 82%;
+    --macro-calories: 87 91% 73%;
   }
 }
 
@@ -76,6 +79,8 @@
   }
   body {
     @apply bg-background text-foreground;
+    font-family: Manrope, system-ui, sans-serif;
+    letter-spacing: -0.01em;
     font-feature-settings: "rlig" 1, "calt" 1;
   }
   html {
@@ -87,6 +92,56 @@
 @layer components {
   .card-surface {
     @apply bg-card text-card-foreground border border-border rounded-lg;
+  }
+
+  .meal-instructions {
+    @apply overflow-x-auto;
+    overflow-wrap: anywhere;
+  }
+  .meal-instructions > * + * {
+    @apply mt-3;
+  }
+  .meal-instructions :is(h1, h2, h3, h4, h5, h6) {
+    @apply font-semibold leading-snug;
+  }
+  .meal-instructions h1 {
+    @apply text-xl;
+  }
+  .meal-instructions h2 {
+    @apply text-lg;
+  }
+  .meal-instructions h3 {
+    @apply text-base;
+  }
+  .meal-instructions ol {
+    @apply list-decimal pl-6;
+  }
+  .meal-instructions ul {
+    @apply list-disc pl-6;
+  }
+  .meal-instructions .task-list-item {
+    @apply list-none;
+  }
+  .meal-instructions a {
+    @apply text-primary underline underline-offset-2;
+  }
+  .meal-instructions blockquote {
+    @apply border-l-2 pl-3 text-muted-foreground;
+  }
+  .meal-instructions :is(pre, :not(pre) > code) {
+    @apply rounded bg-muted;
+  }
+  .meal-instructions pre {
+    @apply overflow-x-auto p-3;
+  }
+  .meal-instructions :not(pre) > code {
+    @apply px-1;
+  }
+  .meal-instructions :is(th, td) {
+    @apply border px-2 py-1;
+  }
+  .meal-instructions th {
+    @apply bg-muted;
   }
 }
 
@@ -125,5 +180,56 @@
     border-color: #ddd !important;
     background: white !important;
     box-shadow: none !important;
+  }
+}
+
+@layer components {
+  .app-side { width: 222px; }
+  .nav-section { @apply mb-2 mt-7 px-3 text-[10px] font-extrabold uppercase tracking-[.14em] text-muted-foreground; }
+  .nav-item { @apply flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground; }
+  .nav-item svg { @apply shrink-0; }
+  .nav-item.selected { @apply bg-primary/10 font-bold text-primary; }
+  .app-side .selected:after { content: ""; @apply ml-auto size-1.5 rounded-full bg-primary; }
+  .mobile-item { @apply flex min-h-[52px] flex-col items-center justify-center gap-1 text-[11px] font-bold text-muted-foreground; }
+  .app-side.is-small { width: 76px; }
+  .app-side.is-small :is(span, .nav-section), .app-side.is-small .selected:after { display: none; }
+  @media (max-width: 1159px) {
+    .app-side { width: 76px; }
+    .app-side :is(span, .nav-section, .sidebar-toggle), .app-side .selected:after { display: none; }
+  }
+  .app-side .nav-item { @apply px-4; }
+  .app-side nav { @apply mt-4; }
+  .app-side nav .nav-section:first-child { @apply mt-3; }
+  .food-card { @apply min-w-0 overflow-hidden rounded-[1.35rem] border bg-card text-card-foreground; }
+  .lift { @apply transition duration-200 hover:border-primary/40 motion-safe:hover:-translate-y-0.5; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+
+.recipe-cover + div .recipe-actions {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  background: hsl(var(--card) / .91);
+  backdrop-filter: blur(12px);
+}
+.recipe-cover img { transition: transform .35s ease; }
+.lift:hover .recipe-cover img { transform: scale(1.04); }
+
+@media (min-width: 1280px) {
+  .diary-timeline { position: relative; padding-left: 24px; }
+  .diary-timeline::before { content: ""; position: absolute; inset: 36px auto 36px 5px; width: 1px; background: hsl(var(--border)); }
+  .diary-timeline > div { position: relative; }
+  .diary-timeline > div::before {
+    content: "";
+    position: absolute;
+    top: 35px;
+    left: -25px;
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    background: hsl(var(--primary));
+    box-shadow: 0 0 0 5px hsl(var(--background));
   }
 }

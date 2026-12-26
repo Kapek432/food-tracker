@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { prisma } from "../lib/prisma.js";
 import { asyncHandler, HttpError } from "../middleware/error.js";
-import { portionSchema, priceSchema, productSchema } from "../schemas/index.js";
+import { portionSchema, priceSchema, productSchema, productCreateSchema } from "../schemas/index.js";
 import { bestPricePerGram } from "../lib/calc.js";
 
 const router = Router();
@@ -22,21 +22,48 @@ router.get(
     const search = (req.query.search as string | undefined)?.trim();
     const tagId = req.query.tagId ? Number(req.query.tagId) : undefined;
     const favorite = req.query.favorite === "true";
+    const page = Math.max(1, Number(req.query.page ?? 1) || 1);
+    const pageSize = Math.min(100, Math.max(1, Number(req.query.pageSize ?? 24) || 24));
 
-    const products = await prisma.product.findMany({
-      where: {
-        ...(search ? { name: { contains: search } } : {}),
-        ...(tagId ? { tags: { some: { id: tagId } } } : {}),
-        ...(favorite ? { isFavorite: true } : {}),
-      },
+    const where = {
+      ...(search ? { name: { contains: search } } : {}),
+      ...(tagId ? { tags: { some: { id: tagId } } } : {}),
+      ...(favorite ? { isFavorite: true } : {}),
+    };
+
+    const [products, total] = await prisma.$transaction([
+      prisma.product.findMany({
+        where,
+        include: {
+          tags: true,
+          portions: true,
+          prices: { include: { store: true }, orderBy: { recordedAt: "desc" } },
+        },
+        orderBy: { name: "asc" },
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+      }),
+      prisma.product.count({ where }),
+    ]);
+    res.json({ items: products.map(serializeProduct), page, pageSize, total });
+  }),
+);
+
+router.get(
+  "/barcode/:barcode",
+  asyncHandler(async (req, res) => {
+    const barcode = req.params.barcode.trim();
+    if (!/^\d{6,32}$/.test(barcode)) throw new HttpError(400, "Nieprawidłowy kod EAN");
+    const product = await prisma.product.findUnique({
+      where: { barcode },
       include: {
         tags: true,
         portions: true,
         prices: { include: { store: true }, orderBy: { recordedAt: "desc" } },
       },
-      orderBy: { name: "asc" },
     });
-    res.json(products.map(serializeProduct));
+    if (!product) throw new HttpError(404, "Product not found");
+    res.json(serializeProduct(product));
   }),
 );
 
@@ -60,7 +87,7 @@ router.get(
 router.post(
   "/",
   asyncHandler(async (req, res) => {
-    const data = productSchema.parse(req.body);
+    const data = productCreateSchema.parse(req.body);
     const product = await prisma.product.create({
       data: {
         name: data.name,
@@ -68,7 +95,23 @@ router.post(
         proteinPer100g: data.proteinPer100g,
         fatPer100g: data.fatPer100g,
         carbsPer100g: data.carbsPer100g,
+        fiberPer100g: data.fiberPer100g ?? null,
+        sugarsPer100g: data.sugarsPer100g ?? null,
+        saturatedFatPer100g: data.saturatedFatPer100g ?? null,
+        saltPer100g: data.saltPer100g ?? null,
+        allergens: data.allergens?.trim() || null,
+        barcode: data.barcode?.trim() || null,
         isFavorite: data.isFavorite ?? false,
+        ...(data.initialPrice ? {
+          prices: { create: {
+            price: data.initialPrice.price,
+            weightG: data.initialPrice.weightG,
+            store: { connectOrCreate: {
+              where: { name: data.initialPrice.storeName },
+              create: { name: data.initialPrice.storeName },
+            } },
+          } },
+        } : {}),
         ...(data.tagIds
           ? { tags: { connect: data.tagIds.map((id) => ({ id })) } }
           : {}),
@@ -92,6 +135,12 @@ router.put(
         ...(data.proteinPer100g !== undefined ? { proteinPer100g: data.proteinPer100g } : {}),
         ...(data.fatPer100g !== undefined ? { fatPer100g: data.fatPer100g } : {}),
         ...(data.carbsPer100g !== undefined ? { carbsPer100g: data.carbsPer100g } : {}),
+        ...(data.fiberPer100g !== undefined ? { fiberPer100g: data.fiberPer100g } : {}),
+        ...(data.sugarsPer100g !== undefined ? { sugarsPer100g: data.sugarsPer100g } : {}),
+        ...(data.saturatedFatPer100g !== undefined ? { saturatedFatPer100g: data.saturatedFatPer100g } : {}),
+        ...(data.saltPer100g !== undefined ? { saltPer100g: data.saltPer100g } : {}),
+        ...(data.allergens !== undefined ? { allergens: data.allergens?.trim() || null } : {}),
+        ...(data.barcode !== undefined ? { barcode: data.barcode?.trim() || null } : {}),
         ...(data.isFavorite !== undefined ? { isFavorite: data.isFavorite } : {}),
         ...(data.tagIds !== undefined
           ? { tags: { set: data.tagIds.map((id) => ({ id })) } }

@@ -62,7 +62,7 @@ export function AIScanDialog({ open, onOpenChange, date, mealLabel }: AIScanDial
   const [analysisError, setAnalysisError] = useState<string | null>(null);
   const [creatingForRowId, setCreatingForRowId] = useState<string | null>(null);
 
-  const productsQ = useQuery({ queryKey: ["products"], queryFn: () => productsApi.list() });
+  const productsQ = useQuery({ queryKey: ["products", "all"], queryFn: () => productsApi.all() });
 
   useEffect(() => {
     if (!open) {
@@ -200,11 +200,14 @@ export function AIScanDialog({ open, onOpenChange, date, mealLabel }: AIScanDial
               />
               {preview ? (
                 <div className="space-y-3">
-                  <img
+                  <div className="relative mx-auto w-fit overflow-hidden rounded-lg" aria-busy={recognize.isPending}>
+                    {recognize.isPending && <span className="scan-line" />}
+                    <img
                     src={preview}
                     alt="Podgląd"
                     className="max-h-72 mx-auto rounded-lg shadow-md"
-                  />
+                    />
+                  </div>
                   <div className="flex justify-center gap-2">
                     <Button
                       type="button"

@@ -10,12 +10,12 @@ interface DateNavProps {
 
 export function DateNav({ date, onChange }: DateNavProps) {
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex items-center gap-1 sm:gap-2">
       <Button variant="outline" size="icon" onClick={() => onChange(shiftDay(date, -1))}>
         <ChevronLeft className="h-4 w-4" />
       </Button>
-      <div className="flex flex-col items-center min-w-[200px]">
-        <div className="text-sm font-medium">{formatDateHuman(date)}</div>
+      <div className="flex flex-col items-center min-w-0 text-center sm:min-w-[200px]">
+        <div className="text-xs font-medium sm:text-sm">{formatDateHuman(date)}</div>
         <Input
           type="date"
           value={date}
@@ -26,7 +26,7 @@ export function DateNav({ date, onChange }: DateNavProps) {
       <Button variant="outline" size="icon" onClick={() => onChange(shiftDay(date, 1))}>
         <ChevronRight className="h-4 w-4" />
       </Button>
-      <Button variant="ghost" size="sm" onClick={() => onChange(todayISO())}>
+      <Button variant="ghost" size="sm" className="px-1 sm:px-3" onClick={() => onChange(todayISO())}>
         Dziś
       </Button>
     </div>

@@ -25,6 +25,8 @@ export function GoalsPage() {
     budgetDaily: "",
     budgetWeekly: "",
     budgetMonthly: "",
+    targetWeightKg: "",
+    targetWeeklyChangeKg: "",
   });
 
   useEffect(() => {
@@ -40,6 +42,8 @@ export function GoalsPage() {
       budgetDaily: p.budgetDaily != null ? String(p.budgetDaily) : "",
       budgetWeekly: p.budgetWeekly != null ? String(p.budgetWeekly) : "",
       budgetMonthly: p.budgetMonthly != null ? String(p.budgetMonthly) : "",
+      targetWeightKg: p.targetWeightKg != null ? String(p.targetWeightKg) : "",
+      targetWeeklyChangeKg: p.targetWeeklyChangeKg != null ? String(p.targetWeeklyChangeKg) : "",
     });
   }, [profileQ.data]);
 
@@ -55,6 +59,8 @@ export function GoalsPage() {
         budgetDaily: form.budgetDaily ? Number(form.budgetDaily) : null,
         budgetWeekly: form.budgetWeekly ? Number(form.budgetWeekly) : null,
         budgetMonthly: form.budgetMonthly ? Number(form.budgetMonthly) : null,
+        targetWeightKg: form.targetWeightKg ? Number(form.targetWeightKg) : null,
+        targetWeeklyChangeKg: form.targetWeeklyChangeKg ? Number(form.targetWeeklyChangeKg) : null,
       }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["profile"] });
@@ -106,7 +112,7 @@ export function GoalsPage() {
         <Card>
           <CardHeader>
             <CardTitle>Cele dzienne</CardTitle>
-            <CardDescription>Wartości używane do liczników na Dashboardzie i w dzienniku.</CardDescription>
+            <CardDescription>Cele na ekranie Dzisiaj i w dzienniku.</CardDescription>
           </CardHeader>
           <CardContent>
             <form
@@ -190,6 +196,15 @@ export function GoalsPage() {
                     value={form.waterGoalMl}
                     onChange={(e) => setForm({ ...form, waterGoalMl: e.target.value })}
                   />
+                </div>
+              </div>
+
+              <div className="pt-3 border-t border-border">
+                <p className="text-sm font-medium mb-1">Cel masy ciała</p>
+                <p className="text-xs text-muted-foreground mb-3">Służy wyłącznie do wizualizacji postępu; aplikacja nie wylicza porad medycznych.</p>
+                <div className="grid grid-cols-2 gap-3 mb-4">
+                  <div className="space-y-1.5"><Label htmlFor="targetWeight">Docelowa waga (kg)</Label><Input id="targetWeight" type="number" min="1" step="0.1" value={form.targetWeightKg} onChange={(e) => setForm({ ...form, targetWeightKg: e.target.value })} /></div>
+                  <div className="space-y-1.5"><Label htmlFor="targetRate">Planowana zmiana (kg/tydz.)</Label><Input id="targetRate" type="number" min="-2" max="2" step="0.1" value={form.targetWeeklyChangeKg} onChange={(e) => setForm({ ...form, targetWeeklyChangeKg: e.target.value })} /></div>
                 </div>
               </div>
 
