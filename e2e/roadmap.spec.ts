@@ -63,6 +63,8 @@ test("waga po przygotowaniu przelicza kalorie przepisu i wpisu w gramach", async
   await page.goto("/diary?date=2099-12-12");
   await page.getByRole("button", { name: "Dodaj", exact: true }).first().click();
   const diary = page.getByRole("dialog");
+  await expect(diary.getByPlaceholder("Szukaj produktu…")).toBeVisible();
+  await diary.getByRole("button", { name: "Z bazy posiłków" }).click();
   await diary.getByRole("button", { name: new RegExp(mealName) }).click();
   await diary.getByLabel("Waga gotowego posiłku (g)").fill("100");
   const baseline = await (await request.get("/api/diary?date=2099-12-12")).json();

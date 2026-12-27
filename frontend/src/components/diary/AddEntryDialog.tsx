@@ -50,7 +50,7 @@ export function AddEntryDialog({ open, onOpenChange, date, mealLabel, allowStock
   });
   const qc = useQueryClient();
   const { toast } = useToast();
-  const [mode, setMode] = useState<Mode>("meal");
+  const [mode, setMode] = useState<Mode>("products");
   const [previewId, setPreviewId] = useState<number | null>(null);
   const [mealSearch, setMealSearch] = useState("");
   const [selectedMealId, setSelectedMealId] = useState<number | null>(null);
@@ -86,7 +86,7 @@ export function AddEntryDialog({ open, onOpenChange, date, mealLabel, allowStock
     setDeduct(prefs.stock);
     setMealGrams("");
     if (!editEntry) {
-      setMode("meal");
+      setMode("products");
       setSelectedMealId(null);
       setPortions(1);
       setAddAs("whole");
@@ -216,7 +216,7 @@ export function AddEntryDialog({ open, onOpenChange, date, mealLabel, allowStock
           <DialogDescription>
             {isEdit
               ? "Zmień składniki, gramy albo — dla posiłku z bazy — porcję."
-              : "Dodaj gotowy posiłek z bazy lub osobne produkty ad-hoc."}
+              : "Dodaj osobne produkty ad-hoc lub gotowy posiłek z bazy."}
           </DialogDescription>
         </DialogHeader>
 
@@ -232,9 +232,6 @@ export function AddEntryDialog({ open, onOpenChange, date, mealLabel, allowStock
           </div>}
         </div>}
         <div className="inline-flex gap-1 rounded-md bg-secondary p-1 self-start">
-          <ModeBtn current={mode} value="meal" onClick={setMode} disabled={modeLocked !== null && modeLocked !== "meal"}>
-            Z bazy posiłków
-          </ModeBtn>
           <ModeBtn
             current={mode}
             value="products"
@@ -242,6 +239,9 @@ export function AddEntryDialog({ open, onOpenChange, date, mealLabel, allowStock
             disabled={modeLocked !== null && modeLocked !== "products"}
           >
             Produkty ad-hoc
+          </ModeBtn>
+          <ModeBtn current={mode} value="meal" onClick={setMode} disabled={modeLocked !== null && modeLocked !== "meal"}>
+            Z bazy posiłków
           </ModeBtn>
         </div>
 
